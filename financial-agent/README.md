@@ -16,6 +16,36 @@ calculation formulas, filing locations, and earnings-call material where availab
 The agent will distinguish reported facts, derived values, management statements,
 and its own interpretation. Missing data should remain explicit.
 
+## First runnable milestone
+
+Build a standalone terminal app in this folder on the
+[Pi SDK](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/sdk.md).
+The first question is “How did Microsoft Intelligent Cloud operating income
+change in FY25 on a comparable basis?” The terminal shows company and period
+resolution, the source read, then a short answer and a table. The user can ask
+a follow-up in the same session.
+
+The table contains the fiscal period, operating income, reporting basis and
+source. Keep the originally reported FY24 figure distinct from the FY24 figure
+recast in the FY25 report. Render the table from validated result rows in the
+app, with compact columns and source links below it. The model explains the
+comparison in prose. Show actual tool activity and make missing evidence visible.
+See the [FY24 filing](https://www.sec.gov/Archives/edgar/data/789019/000095017024087843/msft-20240630.htm)
+and [FY25 filing](https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm).
+
+Pin a Pi SDK version and verify that it supports an explicit tool allowlist and
+session events. Start with one configurable model and read-only Data MCP tools
+for company resolution, segment metrics and filing evidence. Register only the
+needed tools, with no inherited filesystem, shell or write tools. Keep market
+streaming in the Filing Radar. A transcript-backed follow-up can come after the
+first comparison works.
+
+The first release is ready when an internal run returns the comparable FY24 and
+FY25 figures, computes the change, keeps both sources visible, and handles a
+missing figure without filling it in. Verify table rendering in a narrow terminal
+and Ctrl-C cancellation. Record the question, progress, table and one source
+link for the X clip.
+
 ## Architecture
 
 - **Pi harness:** terminal interaction, agent execution, context, and sessions.
@@ -77,5 +107,5 @@ Review existing foundations before implementation:
 - [Invinite Data CLI](https://github.com/outraday-org/invinite-data-cli)
 
 Reuse appropriate pieces without making a private sibling checkout a runtime
-requirement. A later implementation plan will define installation, supported
-providers, configuration, skill packaging, and verification.
+requirement. Document installation, the first supported model provider, configuration and a
+reproducible internal check alongside the first runnable version.

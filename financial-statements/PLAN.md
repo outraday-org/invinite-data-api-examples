@@ -16,6 +16,20 @@ Die bestehende Implementierung aus `../../invinite-data-api-dashboard/` ist die
 Vorlage für Verhalten, Darstellung und Stack. Es wird der benötigte Teil extrahiert,
 kein zweites Dashboard gebaut. Das Beispiel läuft ohne Checkout des Quell-Dashboards.
 
+## Terminal: Statement Lookup
+
+Ein lesender CLI-Einstieg im selben Projekt beantwortet eine Frage pro Aufruf:
+Firma und Kennzahl eingeben, Wert, Einheit, Berichtsperiode und Filing-Quelle als
+kompakte Ausgabe erhalten. Beispiel für den ersten Lauf: AAPL und eine gemeldete
+Umsatzzeile. Danach einen berechneten Q4-Wert mit Formel und berichteten Operanden
+demonstrieren, wenn die API beide bereitstellt. Fehlende Werte und Quellen
+ausdrücklich anzeigen. Einen JSON-Modus für Shell- und Notebook-Workflows ergänzen.
+
+Vor der Umsetzung prüfen, welche Abfragen der vorhandene
+[`invd`-CLI](https://github.com/outraday-org/invinite-data-cli) bereits abdeckt.
+Vorhandene API-Verträge und Datenauswertung mit der Web-Ansicht teilen. Bei der
+Demo muss derselbe Wert mit derselben Periode und Quelle in CLI und Web erscheinen.
+
 ## Umfang und Nutzerablauf
 
 1. API-Key aus lokaler `.env` verwenden oder über die UI eingeben, ändern und entfernen.
