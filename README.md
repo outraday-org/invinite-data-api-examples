@@ -25,6 +25,14 @@ and source control. Include an `.env.example` with placeholders where needed.
 Each project owns its plans in `<project>/tasks/`. Start with [Pi Research
 Terminal v1](financial-agent/tasks/pi-research-terminal-v1/README.md). From the repository root, use `/write-tasks <project>/tasks/<feature> <goal>`, `/validate-tasklist <path>` or `/execute-tasklist <path>`. The shared workflow skills are in [`.claude/skills/`](.claude/skills/); the current plan is not an implemented example.
 
+## Git workflows
+
+- [`/commit-and-push`](.claude/commands/commit-and-push.md) commits the requested
+  changes and pushes the feature branch without staging unrelated work.
+- [`/create-pr-and-merge`](.claude/skills/create-pr-and-merge/SKILL.md) validates
+  the feature branch, opens or reuses its GitHub PR, and merges only after
+  checks and approval. It does not run paid demos or publish recordings.
+
 ## Before sharing
 
 Use an ignored local environment file or a configured credential store. Commit
