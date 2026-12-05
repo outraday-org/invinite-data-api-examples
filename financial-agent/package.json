@@ -1,0 +1,22 @@
+{
+  "name": "invinite-pi-research-terminal",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.19.0" },
+  "scripts": {
+    "test": "node --disable-warning=ExperimentalWarning --test src/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "demo:nvidia": "node --disable-warning=ExperimentalWarning src/demo.ts"
+  },
+  "dependencies": {
+    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-coding-agent": "1.8.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "typebox": "1.3.27"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.1",
+    "typescript": "5.9.3"
+  }
+}

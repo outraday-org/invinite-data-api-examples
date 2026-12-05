@@ -1,11 +1,78 @@
 # Financial Research Agent
 
-A planned terminal agent for financial research with the Invinite Data API,
-built on the Pi agent harness.
+## Quickstart
 
-**Status:** First project in the series. The plan and the
-[earnings skill](skills/earnings-insight/SKILL.md) are in this repository.
-The runnable Pi harness, model wiring and terminal UI are planned.
+### 1. Install and test
+
+From the examples repository root, use Node.js `22.19.0` or newer with npm.
+The standalone package was verified on Node `24.19.0` and npm `11.17.0`.
+No global Pi installation is needed.
+
+```sh
+cd financial-agent
+npm ci
+npm test
+```
+
+Tests use synthetic data and model responses and require neither credentials
+nor network access. The live command never falls back to fixtures.
+
+### 2. Configure and run the NVIDIA demo
+
+From `financial-agent/`, create `.env` if you don't already have one:
+
+```sh
+if [ ! -e .env ]; then cp .env.example .env; fi
+```
+
+Fill in both entries in your local `.env`, or export them in the shell.
+Shell variables take precedence. Keep real keys out of Git and out of chat.
+
+| Variable | What it is for |
+| --- | --- |
+| `INVINITE_DATA_API_KEY` | An Invinite Data API key with read access to the filing tools. |
+| `ANTHROPIC_API_KEY` | An Anthropic API key with access to `claude-opus-5-5`, the demo's model. |
+
+```sh
+npm run demo:nvidia -- --live
+```
+
+The normally successful data path costs 101 credits: one 100-credit bounded
+search and one 1-credit exact-block read. The narrow, eligible REST fallback
+costs 1 additional credit. Model usage is separate, with at most three client
+model requests. No paid operation is retried by the app. A successful answer
+shows the reported USD totals and original SEC URL; missing setup, rejected
+access, incomplete evidence, a timeout, or cancellation produces no answer
+and a nonzero exit status.
+
+### 3. Chat with Pi interactively
+
+To open the standard interactive Pi coding agent from `financial-agent/`, run:
+
+```sh
+npm exec --offline -- pi
+```
+
+If Pi asks you to authenticate, type `/login` **inside Pi** and follow the
+sign-in flow. Type your own question and press Enter. Use `/model` to switch
+models and `/exit` to leave Pi. `--offline` only prevents npm from downloading
+packages; chatting with a hosted model still uses the network.
+
+The interactive Pi CLI is separate from the fixed NVIDIA demo. It does not
+load the demo's `.env`, register the demo's two filing tools, or use its
+read-only tool limits. Free-form Invinite financial research in Pi is not
+part of this example yet.
+
+## Project status
+
+A terminal example for financial research with the Invinite Data API and the
+Pi agent harness. It answers one question: what NVIDIA reported for Jensen
+Huang, Colette Kress and Ajay Puri in its FY2026 Summary Compensation Table.
+
+**Status:** Verified in a clean live run. The app opened the exact NVIDIA
+proxy table via MCP and printed the three FY2026 totals and the original SEC
+link. All three values matched the SEC filing.
+[Run evidence and local clip details](tasks/pi-research-terminal-v1/X-3-live-run-and-demo-handoff.md#findings--2026-12-05).
 
 ## What we want to build
 
@@ -19,23 +86,12 @@ and its own interpretation. Missing data should remain explicit.
 
 ## First runnable milestone
 
-Implementation is planned in [Pi Research Terminal v1](tasks/pi-research-terminal-v1/README.md). Stop after one verified, recordable NVIDIA run; general research and a polished TUI come later.
-
-Build a standalone terminal app on the
-[Pi SDK](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/sdk.md).
-Pin a version with explicit tool registration and session events. MCP supplies
-financial data. Pi supplies the conversation and tool activity. The app supplies
-research skills, validated table rendering and a terminal layout for recording.
-Start with a configurable model and a minimal read-only tool allowlist.
-
-First question: “What did NVIDIA report as FY2026 total compensation for Jensen
-Huang, Colette Kress and Ajay Puri?” The API pilot establishes the search and
-source read. Use the existing filing search and document tools and confirm
-that the complete table is available through the tool surface. Where direct
-block selection is needed, use the authorized read-only document operation.
-Render the three FY2026 rows with the reported total and link to the proxy.
-A runnable web example is unnecessary for this demo.
-See the [Filing Search case](../filing-search/README.md).
+[Pi Research Terminal v1](tasks/pi-research-terminal-v1/README.md) is a standalone
+app with two read-only filing tools. Pi supplies the conversation and the
+actual tool events. The app validates the immutable table itself and shows
+only the three requested rows and the SEC citation. The underlying data pilot
+is documented in the [Filing Search case](../filing-search/README.md), separately
+from live Pi verification. General research and a polished TUI come later.
 
 Next, apply the earnings skill to a finished call, and later demonstrate the
 comparable Microsoft Intelligent Cloud FY25 calculation. See the [FY24 filing](https://www.sec.gov/Archives/edgar/data/789019/000095017024087843/msft-20240630.htm)
