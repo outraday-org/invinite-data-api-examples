@@ -1,0 +1,15 @@
+# Local credentials
+.env
+.env.*
+!.env.example
+*.local.env
+.envrc
+*.pem
+*.key
+
+# Local dependencies and captured research sessions
+node_modules/
+**/.pi/agent/
+**/.pi/sessions/
+**/.pi/auth.json
+recordings/

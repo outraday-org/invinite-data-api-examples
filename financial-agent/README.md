@@ -3,8 +3,9 @@
 A planned terminal agent for financial research with the Invinite Data API,
 built on the Pi agent harness.
 
-**Status: concept only.** This folder contains a README, not a runnable agent.
-No installation, commands, skills, or model integrations have been implemented here.
+**Status:** First project in the series. The plan and the
+[earnings skill](skills/earnings-insight/SKILL.md) are in this repository.
+The runnable Pi harness, model wiring and terminal UI are planned.
 
 ## What we want to build
 
@@ -18,33 +19,54 @@ and its own interpretation. Missing data should remain explicit.
 
 ## First runnable milestone
 
-Build a standalone terminal app in this folder on the
+Implementation is planned in [Pi Research Terminal v1](tasks/pi-research-terminal-v1/README.md). Stop after one verified, recordable NVIDIA run; general research and a polished TUI come later.
+
+Build a standalone terminal app on the
 [Pi SDK](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/sdk.md).
-The first question is “How did Microsoft Intelligent Cloud operating income
-change in FY25 on a comparable basis?” The terminal shows company and period
-resolution, the source read, then a short answer and a table. The user can ask
-a follow-up in the same session.
+Pin a version with explicit tool registration and session events. MCP supplies
+financial data. Pi supplies the conversation and tool activity. The app supplies
+research skills, validated table rendering and a terminal layout for recording.
+Start with a configurable model and a minimal read-only tool allowlist.
 
-The table contains the fiscal period, operating income, reporting basis and
-source. Keep the originally reported FY24 figure distinct from the FY24 figure
-recast in the FY25 report. Render the table from validated result rows in the
-app, with compact columns and source links below it. The model explains the
-comparison in prose. Show actual tool activity and make missing evidence visible.
-See the [FY24 filing](https://www.sec.gov/Archives/edgar/data/789019/000095017024087843/msft-20240630.htm)
+First question: “What did NVIDIA report as FY2026 total compensation for Jensen
+Huang, Colette Kress and Ajay Puri?” The API pilot establishes the search and
+source read. Use the existing filing search and document tools and confirm
+that the complete table is available through the tool surface. Where direct
+block selection is needed, use the authorized read-only document operation.
+Render the three FY2026 rows with the reported total and link to the proxy.
+A runnable web example is unnecessary for this demo.
+See the [Filing Search case](../filing-search/README.md).
+
+Next, apply the earnings skill to a finished call, and later demonstrate the
+comparable Microsoft Intelligent Cloud FY25 calculation. See the [FY24 filing](https://www.sec.gov/Archives/edgar/data/789019/000095017024087843/msft-20240630.htm)
 and [FY25 filing](https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm).
+For an optional DCF scenario, source the base cash flow and state its
+definition. Show user-entered growth, discount, terminal and net-debt
+assumptions next to a sensitivity table. Keep the discount rate above
+perpetual growth for that terminal formula. Label the output as a scenario.
 
-Pin a Pi SDK version and verify that it supports an explicit tool allowlist and
-session events. Start with one configurable model and read-only Data MCP tools
-for company resolution, segment metrics and filing evidence. Register only the
-needed tools, with no inherited filesystem, shell or write tools. Keep market
-streaming in the Filing Radar. A transcript-backed follow-up can come after the
-first comparison works.
+## Why Pi for this example
 
-The first release is ready when an internal run returns the comparable FY24 and
-FY25 figures, computes the change, keeps both sources visible, and handles a
-missing figure without filling it in. Verify table rendering in a narrow terminal
-and Ctrl-C cancellation. Record the question, progress, table and one source
-link for the X clip.
+Start with Pi because its TypeScript SDK lets the app own the session and
+present actual tool events in a purpose-built terminal. Hermes is another
+MCP-capable option with a general-purpose agent workflow. The first demo
+needs a small read-only tool set, visible progress and a table rendered
+from the verified source rows. Leave model explanations in prose. This is
+a fit decision for the first version. Revisit it if deployment requirements
+change or a test of the same question exposes a limitation.
+[Pi SDK](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/sdk.md)
+and [Hermes Agent](https://github.com/NousResearch/hermes-agent).
+
+## Terminal interface and recording
+
+Use a compact pixel-style **Invinite** wordmark as a terminal welcome banner
+on each new conversation. Reuse the approved Invinite rosette for any actual
+mark. Keep room for the prompt, real tool status, short answer, table and
+source in a narrow terminal. Use restrained color and a plain-text fallback.
+Verify that a new conversation resets context, Ctrl-C works, and figures
+remain readable. For a clip, accelerate the real run and indicate the
+speed-up. Hold the final answer and citation at normal speed. Use a split view
+or an extra frame when the original filing, slide or call quote helps.
 
 ## Architecture
 
@@ -73,7 +95,8 @@ Initial proposed entry points, not implemented commands:
 | --- | --- |
 | `/research AAPL` | Answer a scoped company-research question with sources |
 | `/compare AAPL MSFT --focus margins` | Compare consistent metrics and periods |
-| `/earnings AAPL` | Analyze results, guidance, and call discussion |
+| `/earnings AAPL` | Apply [earnings-insight](skills/earnings-insight/SKILL.md) to a completed call and return one finding with evidence |
+| `/dcf AAPL` | Optional scenario analysis with sourced inputs and editable assumptions |
 | `/explain AAPL --metric revenue --year 2025` | Trace a value through its calculation and filing evidence |
 
 Later workflows may cover earnings quality, dividends, balance-sheet analysis,
