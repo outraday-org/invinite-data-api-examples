@@ -15,6 +15,20 @@ Shadcn/Base UI, Recharts, Zustand und typisiertes `openapi-fetch`.
 Versionen aus dem Dashboard übernehmen; nur benötigte Abhängigkeiten installieren.
 Keine Account-Übersicht, Anmeldung, Billing oder eigene Datenbank.
 
+## Terminal: schneller Finanzvergleich
+
+Die erste Terminal-Ansicht ordnet Jahresumsatz und operative Marge eines Tickers
+nach Fiskalperiode nebeneinander an. Pro Zeile Periode, Einheit und die beiden
+Werte zeigen. Balken sind optional und bekommen je Kennzahl eine eigene Skala.
+Datenlücken sichtbar lassen. Die CLI und die Web-Vorlage benutzen dieselben
+Metrikdefinitionen und Datenreihen.
+
+Für die erste Aufnahme dasselbe auffällige Quartal im Terminal markieren und im
+Web-Tooltip öffnen. Der Dividenden-Check folgt als zweiter CLI-Ablauf, sobald ein
+verifizierter Split- oder Sonderdividendenfall mit nachvollziehbarer Aktienbasis
+vorliegt. Zuerst prüfen, welche Reads `invd` oder der vorhandene API-Client schon
+abdecken.
+
 ## Repository und Shared-Code
 
 Jedes Beispiel bleibt ein eigener Projektunterordner mit eigenem Startkommando,

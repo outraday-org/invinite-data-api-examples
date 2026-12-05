@@ -14,6 +14,34 @@ Benötigte Komponenten und Verhalten extrahieren, kein neues Alert-System bauen.
 Die Data API speichert und evaluiert Alerts; die Beispiel-App ist deren Oberfläche.
 Keine lokale Alert-Engine, eigene Scheduler oder zusätzliche Datenbank.
 
+## Terminal: Filing Radar mit Live-Feed
+
+Der erste CLI-Ablauf öffnet den dokumentierten
+[WebSocket](https://data.invinite.com/docs/realtime) unter `/v1/stream` mit einem
+intern freigegebenen passenden Konto. Er zeigt `new_filing`-Frames, filtert lokal
+nach Firmen-CIK und Form und druckt Uhrzeit, Firma, Form und SEC-Link. Deduplizierung
+über Accession, begrenztes REST-Nachholen bei einer Unterbrechung und sichtbare
+Status für verbunden, reconnecting und Replay gehören zur ersten Demo. Beim
+Beenden die Verbindung schließen. Schlüssel lokal einlesen und weder die
+Verbindungs-URL noch rohe Auth-Fehler ausgeben.
+
+Danach auf derselben Verbindung ergänzen:
+
+- **News:** den `news`-Kanal mit Watchlist-Filter abonnieren. Titel, Quelle und Zeit
+  anzeigen. Nach Reconnect erneut abonnieren. Eine mögliche Lücke sichtbar machen.
+- **Alarme:** den kontogebundenen `alerts`-Kanal abonnieren. Einen sichtbaren
+  Test- oder echten Event anhand der Event-ID zeigen, sofern der konkrete Event
+  im Kanal erscheint. Reconnect mit `after`, Deduplizierung per Event-ID und
+  REST-Pull-Feed bei `replay_truncated` nach dem dokumentierten Vertrag.
+  Socket-Empfang und Webhook-Zustellung haben getrennte Zustände.
+- **Später:** Makro-Releases und Live-Earnings erst dazunehmen, wenn ein konkreter
+  Anwendungsfall ihre eigenen Resume-Regeln rechtfertigt.
+
+Der Web-Alert-Manager bleibt die Oberfläche für Regeln, Event-Historie und
+Webhook-Zustellung. Für die Abnahme zuerst einen markierten Replay prüfen, dann
+einen freigegebenen internen Live-Lauf getrennt aufnehmen. Einen echten Event vor
+dem Clip gegen die SEC-Quelle oder den passenden Account-Event prüfen.
+
 ## Stack und gemeinsame Architektur
 
 Wie die anderen Beispiele: TypeScript, React 19, Vite 7, TanStack Start mit
@@ -220,8 +248,9 @@ Responsive Listen, Tastaturbedienung, Fokusführung in Dialogen und klare Formul
 
 ## Späterer Ausbau
 
-Externe Endnutzer-Verwaltung (`/v1/alert-users`), eigene Script-Verwaltung, Live-Stream
-und umfangreiche Webhook-Payload-Dokumentation bleiben separate Erweiterungen.
+Externe Endnutzer-Verwaltung (`/v1/alert-users`), eigene Script-Verwaltung,
+Live-Events in der Web-Oberfläche und umfangreiche Webhook-Payload-Dokumentation
+bleiben separate Erweiterungen.
 Bestehende Zuordnungen zu Endnutzern/Scripts in Alerts korrekt anzeigen und bei
 Updates erhalten; fehlende Verwaltungsseiten dürfen keine unbemerkten Datenverluste
 verursachen. Hosting und Deployment sind nicht Teil dieses Plans.
