@@ -45,7 +45,31 @@ shows the reported USD totals and original SEC URL; missing setup, rejected
 access, incomplete evidence, a timeout, or cancellation produces no answer
 and a nonzero exit status.
 
-### 3. Chat with Pi interactively
+### 3. Run the Microsoft Intelligent Cloud demo
+
+Use the same Node.js version and credential setup above. From `financial-agent/`:
+
+```sh
+npm run demo:microsoft -- --live
+```
+
+The terminal leads with **+17.9% comparable growth**: the FY2025 10-K
+reports both FY2024 and FY2025 using the same segment definition. The
+**−10.1%** comparison uses FY2024 as originally reported in a different
+report, and is labelled **not comparable**. The output shows all three inputs
+and both original SEC links.
+
+The app makes at most two bounded searches and two exact MCP reads (up to
+202 Data credits at the documented rates), plus at most three client model
+requests. Data and model usage are billed separately. The app does not retry,
+use a broader search, or fall back to REST or offline fixtures for Microsoft.
+If a pinned source cannot be located, the exact read is incomplete, access is
+rejected, or the run times out or is cancelled, no comparison is printed and
+the exit status is nonzero.
+
+[Clean live run evidence](tasks/pi-research-terminal-microsoft/X-3-demo-and-editorial-handoff.md#findings).
+
+### 4. Chat with Pi interactively
 
 To open the standard interactive Pi coding agent from `financial-agent/`, run:
 
@@ -58,21 +82,22 @@ sign-in flow. Type your own question and press Enter. Use `/model` to switch
 models and `/exit` to leave Pi. `--offline` only prevents npm from downloading
 packages; chatting with a hosted model still uses the network.
 
-The interactive Pi CLI is separate from the fixed NVIDIA demo. It does not
-load the demo's `.env`, register the demo's two filing tools, or use its
+The interactive Pi CLI is separate from the fixed NVIDIA and Microsoft demos. It does not
+load the demos' `.env`, register their filing tools, or use their
 read-only tool limits. Free-form Invinite financial research in Pi is not
 part of this example yet.
 
 ## Project status
 
 A terminal example for financial research with the Invinite Data API and the
-Pi agent harness. It answers one question: what NVIDIA reported for Jensen
-Huang, Colette Kress and Ajay Puri in its FY2026 Summary Compensation Table.
+Pi agent harness. It answers two fixed questions: what NVIDIA reported for
+three executives in its FY2026 Summary Compensation Table, and how Microsoft's
+Intelligent Cloud operating income changed from FY2024 to FY2025 on a comparable basis.
 
-**Status:** Verified in a clean live run. The app opened the exact NVIDIA
-proxy table via MCP and printed the three FY2026 totals and the original SEC
-link. All three values matched the SEC filing.
-[Run evidence and local clip details](tasks/pi-research-terminal-v1/X-3-live-run-and-demo-handoff.md#findings--2026-12-05).
+**Status:** Both cases verified in separate clean live runs, against their
+original SEC filings.
+[NVIDIA run evidence](tasks/pi-research-terminal-v1/X-3-live-run-and-demo-handoff.md#findings--2026-12-05) ·
+[Microsoft run evidence](tasks/pi-research-terminal-microsoft/X-3-demo-and-editorial-handoff.md#findings).
 
 ## What we want to build
 
@@ -93,9 +118,7 @@ only the three requested rows and the SEC citation. The underlying data pilot
 is documented in the [Filing Search case](../filing-search/README.md), separately
 from live Pi verification. General research and a polished TUI come later.
 
-Next, apply the earnings skill to a finished call, and later demonstrate the
-comparable Microsoft Intelligent Cloud FY25 calculation. See the [FY24 filing](https://www.sec.gov/Archives/edgar/data/789019/000095017024087843/msft-20240630.htm)
-and [FY25 filing](https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm).
+Next, apply the earnings skill to a finished call.
 For an optional DCF scenario, source the base cash flow and state its
 definition. Show user-entered growth, discount, terminal and net-debt
 assumptions next to a sensitivity table. Keep the discount rate above

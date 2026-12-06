@@ -4,12 +4,13 @@ Author tasklists in this project's `tasks/<feature>/` directory. Each tasklist o
 
 | Tasklist | Scope | Status |
 | --- | --- | --- |
-| [Pi Research Terminal v1](pi-research-terminal-v1/README.md) | One NVIDIA proxy question, verified terminal output, and a recordable run | Planned |
+| [Pi Research Terminal v1](pi-research-terminal-v1/README.md) | One NVIDIA proxy question, verified terminal output, and a recordable run | Complete |
+| [Pi Research Terminal: Microsoft](pi-research-terminal-microsoft/README.md) | Microsoft Intelligent Cloud: as-reported vs. recast FY2024, verified comparison and demo | Complete |
 
 From the repository root:
 
 ```text
 /write-tasks financial-agent/tasks/<feature> <goal>
-/validate-tasklist financial-agent/tasks/pi-research-terminal-v1
-/execute-tasklist financial-agent/tasks/pi-research-terminal-v1
+/validate-tasklist financial-agent/tasks/pi-research-terminal-microsoft
+/execute-tasklist financial-agent/tasks/pi-research-terminal-microsoft
 ```

@@ -5,12 +5,16 @@ import {
 import { InMemoryCredentialStore } from "@earendil-works/pi-ai";
 import Type from "typebox";
 import { Failure, filingWorkflow, httpFailure, safeFailure, type FilingTransport } from "./filing-evidence.ts";
+import { microsoftWorkflow } from "./microsoft-evidence.ts";
 
 export const MODEL = "claude-opus-5-5";
 export const QUESTION = "What did NVIDIA report as FY2026 total compensation for Jensen Huang, Colette Kress and Ajay Puri?";
 export const TOOL_NAMES = ["find_nvidia_filing", "open_nvidia_table"] as const;
 
-function emptyResources(): ResourceLoader {
+export const MICROSOFT_QUESTION = "Did Microsoft’s Intelligent Cloud operating income fall 10% or rise 18%?";
+export const MICROSOFT_TOOLS = ["find_microsoft_reports", "open_microsoft_tables"] as const;
+
+function emptyResources(systemPrompt: string): ResourceLoader {
   const runtime = createExtensionRuntime();
   return {
     getExtensions: () => ({ extensions: [], errors: [], runtime }),
@@ -18,7 +22,7 @@ function emptyResources(): ResourceLoader {
     getPrompts: () => ({ prompts: [], diagnostics: [] }),
     getThemes: () => ({ themes: [], diagnostics: [] }),
     getAgentsFiles: () => ({ agentsFiles: [] }),
-    getSystemPrompt: () => "This is a fixed NVIDIA filing workflow. Call find_nvidia_filing by itself, then open_nvidia_table by itself only after the filing was found. Then stop. The application validates and displays the table; do not generate amounts or cite anything yourself.",
+    getSystemPrompt: () => systemPrompt,
     getSystemPromptSource: () => undefined,
     getAppendSystemPrompt: () => [],
     getAppendSystemPromptSources: () => [],
@@ -27,18 +31,16 @@ function emptyResources(): ResourceLoader {
   };
 }
 
-export async function makeSession(transport: FilingTransport, key: string, runSignal: AbortSignal, fetcher = globalThis.fetch) {
+type Tool = { name: string; label: string; description: string; execute(signal?: AbortSignal): Promise<void>; result: string };
+async function makeHarness<W>(workflow: W, tools: Tool[], systemPrompt: string, key: string, runSignal: AbortSignal, fetcher: typeof fetch) {
   runSignal.throwIfAborted();
   const credentials = new InMemoryCredentialStore();
   await credentials.modify("anthropic", async () => ({ type: "api_key", key }));
   const modelRuntime = await ModelRuntime.create({ credentials, modelsPath: null, refreshOnCreate: false });
   const model = modelRuntime.getModel("anthropic", MODEL);
   if (!model) throw new Failure("transport");
-  const workflow = filingWorkflow(transport, runSignal);
-  const customTools = [
-    { name: TOOL_NAMES[0], label: "Find the filing", description: "Find the pinned NVIDIA proxy.", execute: workflow.search, result: "Pinned filing found. Open its table next." },
-    { name: TOOL_NAMES[1], label: "Open the table", description: "Open the exact compensation table after a successful find.", execute: workflow.read, result: "The table was handed to the app for validation. Stop." },
-  ].map(tool => defineTool({
+  const names = tools.map(tool => tool.name);
+  const customTools = tools.map(tool => defineTool({
     name: tool.name, label: tool.label, description: tool.description,
     parameters: Type.Object({}, { additionalProperties: false }),
     async execute(_id, _params, signal) {
@@ -48,7 +50,7 @@ export async function makeSession(transport: FilingTransport, key: string, runSi
   }));
   const { session } = await createAgentSession({
     modelRuntime, model, thinkingLevel: "medium",
-    customTools, tools: [...TOOL_NAMES], resourceLoader: emptyResources(),
+    customTools, tools: names, resourceLoader: emptyResources(systemPrompt),
     settingsManager: SettingsManager.inMemory({ compaction: { enabled: false }, retry: { enabled: false }, cacheWarming: "off" }),
     sessionManager: SessionManager.inMemory(),
   });
@@ -63,7 +65,7 @@ export async function makeSession(transport: FilingTransport, key: string, runSi
       if (!payload || typeof payload !== "object") throw new Failure("transport");
       const params = payload as Record<string, unknown>;
       const betas = Array.isArray(params.betas) ? params.betas : [];
-      const tools = Array.isArray(params.tools) ? params.tools.filter(tool => TOOL_NAMES.includes(tool?.name)) : [];
+      const tools = Array.isArray(params.tools) ? params.tools.filter(tool => names.includes(tool?.name)) : [];
       return { ...params, tools, fallbacks: "default", betas: [...new Set([...betas, "server-side-fallback-2026-07-01"])] };
     },
     async fetch(input, init) {
@@ -80,21 +82,47 @@ export async function makeSession(transport: FilingTransport, key: string, runSi
   return { session, workflow, get providerFailure() { return providerFailure; } };
 }
 
-export async function collectEvidence(transport: FilingTransport, key: string, signal: AbortSignal,
+export function makeSession(transport: FilingTransport, key: string, signal: AbortSignal, fetcher = globalThis.fetch) {
+  const workflow = filingWorkflow(transport, signal);
+  return makeHarness(workflow, [
+    { name: TOOL_NAMES[0], label: "Find the filing", description: "Find the pinned NVIDIA proxy.", execute: workflow.search, result: "Pinned filing found. Open its table next." },
+    { name: TOOL_NAMES[1], label: "Open the table", description: "Open the exact compensation table after a successful find.", execute: workflow.read, result: "The table was handed to the app for validation. Stop." },
+  ], "This is a fixed NVIDIA filing workflow. Call find_nvidia_filing by itself, then open_nvidia_table by itself only after the filing was found. Then stop. The application validates and displays the table; do not generate amounts or cite anything yourself.", key, signal, fetcher);
+}
+
+export function collectEvidence(transport: FilingTransport, key: string, signal: AbortSignal,
   onStep: (tool: typeof TOOL_NAMES[number]) => void, fetchModel = globalThis.fetch) {
-  const harness = await makeSession(transport, key, signal, fetchModel);
+  return collect(makeSession(transport, key, signal, fetchModel), QUESTION, TOOL_NAMES, signal, onStep);
+}
+
+export function collectMicrosoftEvidence(transport: Pick<FilingTransport, "call">, key: string, signal: AbortSignal,
+  onStep: (tool: typeof MICROSOFT_TOOLS[number]) => void, fetchModel = globalThis.fetch) {
+  const workflow = microsoftWorkflow(transport, signal);
+  const harness = makeHarness(workflow, [
+    { name: MICROSOFT_TOOLS[0], label: "Find both filings", description: "Find the two pinned Microsoft annual reports.", execute: workflow.search, result: "Both filings located. Open their tables next." },
+    { name: MICROSOFT_TOOLS[1], label: "Open both tables", description: "Open the exact tables and recast disclosure after both reports were found.", execute: workflow.read, result: "The app has the verified evidence. Stop." },
+  ], "Use find_microsoft_reports by itself, then open_microsoft_tables by itself only after both reports were found. Then stop. The application validates, calculates and displays the answer. Do not generate amounts or citations.", key, signal, fetchModel);
+  return collect(harness, MICROSOFT_QUESTION, MICROSOFT_TOOLS, signal, onStep);
+}
+
+async function collect<E, N extends string>(pendingHarness: Promise<{
+  session: Awaited<ReturnType<typeof makeHarness>>["session"];
+  workflow: { readonly failure: Failure | undefined; readonly evidence: E | undefined };
+  readonly providerFailure: Failure | undefined;
+}>, question: string, names: readonly N[], signal: AbortSignal, onStep: (tool: N) => void) {
+  const harness = await pendingHarness;
   const { session, workflow } = harness;
   const seen = new Set<string>();
   const unsubscribe = session.subscribe(event => {
     if (event.type !== "tool_execution_start") return;
-    const tool = TOOL_NAMES.find(name => name === event.toolName);
+    const tool = names.find(name => name === event.toolName);
     if (tool && !seen.has(tool)) { seen.add(tool); onStep(tool); }
   });
   const abort = () => { void session.abort().catch(() => undefined); };
   signal.addEventListener("abort", abort, { once: true });
   try {
     signal.throwIfAborted();
-    await session.prompt(QUESTION);
+    await session.prompt(question);
     signal.throwIfAborted();
     if (workflow.failure) throw workflow.failure;
     if (harness.providerFailure) throw harness.providerFailure;
