@@ -49,11 +49,11 @@ export interface FilingTransport {
   readExact(signal: AbortSignal): Promise<unknown>;
 }
 type Dict = Record<string, unknown>;
-const object = (value: unknown): Dict => {
+export const object = (value: unknown): Dict => {
   if (value === null || typeof value !== "object" || Array.isArray(value)) throw new Failure("malformed");
   return value as Dict;
 };
-function payload(result: unknown, operation: string): Dict {
+export function payload(result: unknown, operation: string): Dict {
   const envelope = object(result);
   if (envelope.isError === true) {
     const first = Array.isArray(envelope.content) ? envelope.content[0] : undefined;

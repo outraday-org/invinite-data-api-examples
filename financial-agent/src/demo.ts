@@ -9,9 +9,9 @@ export const readConfig = (env: NodeJS.ProcessEnv, file: NodeJS.ProcessEnv = {})
   return data && data !== "invd_XXX" && model ? { data, model } : undefined;
 };
 
-async function main() {
+export async function main(demo: "nvidia" | "microsoft" = "nvidia") {
   if (!liveOptIn(process.argv.slice(2))) {
-    console.error("Live calls are off. Opt in with npm run demo:nvidia -- --live (uses data credits and model tokens).");
+    console.error(`Live calls are off. Opt in with npm run demo:${demo} -- --live (uses data credits and model tokens).`);
     return 1;
   }
   let file: NodeJS.ProcessEnv = {};
@@ -34,14 +34,14 @@ async function main() {
   let close: (() => Promise<void>) | undefined;
   const terminal = { stdout: (text: string) => console.log(text), stderr: (text: string) => console.error(text), width: process.stdout.columns };
   try {
-    const [{ connectData }, { runNvidia }] = await Promise.all([
-      import("./data-transport.ts"), import("./nvidia-run.ts"),
-    ]);
+    const { connectData } = await import("./data-transport.ts");
+    const run = demo === "nvidia" ? (await import("./nvidia-run.ts")).runNvidia : (await import("./microsoft-run.ts")).runMicrosoft;
     const transport = await connectData(config.data, signal);
     close = transport.close;
-    return await runNvidia(transport, config.model, signal, terminal);
+    return await run(transport, config.model, signal, terminal);
   } catch (error) {
-    terminal.stderr(`Could not verify compensation: ${safeFailure(error, signal).message}`);
+    const measure = demo === "nvidia" ? "compensation" : "Microsoft operating income";
+    terminal.stderr(`Could not verify ${measure}: ${safeFailure(error, signal).message}`);
     return interrupt.signal.aborted ? 130 : 1;
   } finally {
     await close?.().catch(() => undefined);
