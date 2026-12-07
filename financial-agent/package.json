@@ -8,7 +8,8 @@
     "test": "node --disable-warning=ExperimentalWarning --test src/*.test.ts",
     "typecheck": "tsc --noEmit",
     "demo:nvidia": "node --disable-warning=ExperimentalWarning src/demo.ts",
-    "demo:microsoft": "node --disable-warning=ExperimentalWarning src/demo-microsoft.ts"
+    "demo:microsoft": "node --disable-warning=ExperimentalWarning src/demo-microsoft.ts",
+    "demo:apple-buybacks": "node --disable-warning=ExperimentalWarning src/demo-apple-buybacks.ts"
   },
   "dependencies": {
     "@earendil-works/pi-ai": "1.8.0",

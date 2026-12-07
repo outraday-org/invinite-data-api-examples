@@ -4,7 +4,7 @@
 
 ## Current State
 
-The NVIDIA and Microsoft Pi cases are implemented. The SEC originals for the two Apple facts below were checked; Apple passage availability in the Data API has not been verified. There is no Apple Pi runner yet.
+The NVIDIA and Microsoft Pi cases are implemented and live verified. The Apple Pi command is implemented and verified offline against SEC-attributed fixtures. Both originals were checked, but live Data MCP verification is blocked: the bounded search did not locate the pinned 8-K exhibit on an incomplete results page.
 
 ## Target State
 
@@ -30,7 +30,7 @@ Existing Pi terminal → Task 1 (Apple evidence) → Task 2 (Pi run and demo han
 
 | # | Task | Type | Dependencies | Est. Complexity |
 | --- | --- | --- | --- | --- |
-| 1 | [Find and verify the two Apple passages](1-apple-filing-evidence.md) | Data | None | Medium |
+| 1 | [Find and verify the two Apple passages](X-1-apple-filing-evidence.md) | Data | None | Medium |
 | 2 | [Run the Apple case in Pi](2-pi-terminal-and-demo.md) | Integration | 1 | Medium |
 
 ## Code Reuse

@@ -1,6 +1,6 @@
 # Find and verify the two Apple passages
 
-> **Status: TODO**
+> **Status: DONE** (offline evidence implementation)
 
 ## Goal
 
@@ -35,3 +35,10 @@ Two targeted `search_filings` calls find exact Apple documents and resolve their
 
 - Both displayed facts derive from the two validated passages. Tests prove missing, wrong or partial evidence cannot produce a complete answer.
 - Offline tests use no model, live API or credentials; output preserves units, periods and original attribution.
+
+## Findings
+
+- Implemented two bounded literal searches and exact reads, with version and block IDs resolved from search citations. Both reads must pass before any evidence is returned. The authorization announcement date comes from the exact exhibit's filing metadata; the covered period comes from the Note 7 paragraph itself.
+- Checked the public SEC originals for the wording and the filing indexes for the May 1 (8-K) and May 2 (10-Q) filing dates. The fixture uses SEC-attributed excerpts with synthetic selectors and envelopes.
+- From `financial-agent/`: `npm run typecheck` passed; `npm test` passed all 58 tests, including wrong sources, scope, dates, ambiguous/partial reads, the alternative cash-flow amount, cancellation and both links. `git diff --check` and whitespace checks on the new files showed no diagnostics.
+- Live Data MCP exhibit and Note 7 coverage: **BLOCKED** pending separate approval (Task 2). The SEC originals and fixtures do not establish Data MCP coverage.

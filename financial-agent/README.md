@@ -69,7 +69,28 @@ the exit status is nonzero.
 
 [Clean live run evidence](tasks/pi-research-terminal-microsoft/X-3-demo-and-editorial-handoff.md#findings).
 
-### 4. Chat with Pi interactively
+### 4. Run the Apple buybacks demo
+
+```sh
+npm run demo:apple-buybacks                 # offline, no credentials or network
+npm run demo:apple-buybacks -- --live      # opt in to data credits and model tokens
+```
+
+The offline run exercises the Pi tool sequence with a scripted model and
+SEC-attributed passage fixtures. It does not read `.env` or verify Data MCP
+coverage. The terminal distinguishes Apple's May 1, 2025 authorization of up
+to **$100B** from the **$48.3B** it reported repurchasing in the six months
+ended March 29, 2025, before that authorization. It prints the SEC link for
+each fact and does not compare the amounts as a ratio.
+
+Live mode uses the credential setup above. It makes at most two bounded
+searches and two exact MCP reads (up to 202 Data credits at the documented
+rates), plus at most three model requests. It does not retry or fall back to
+fixtures or REST. If either passage is missing or fails validation, the demo
+reports incomplete evidence and exits nonzero without printing either fact.
+Apple live coverage is **not yet verified**; see the [task findings](tasks/pi-research-terminal-apple-buybacks/2-pi-terminal-and-demo.md#findings).
+
+### 5. Chat with Pi interactively
 
 To open the standard interactive Pi coding agent from `financial-agent/`, run:
 
@@ -82,7 +103,7 @@ sign-in flow. Type your own question and press Enter. Use `/model` to switch
 models and `/exit` to leave Pi. `--offline` only prevents npm from downloading
 packages; chatting with a hosted model still uses the network.
 
-The interactive Pi CLI is separate from the fixed NVIDIA and Microsoft demos. It does not
+The interactive Pi CLI is separate from the fixed NVIDIA, Microsoft and Apple demos. It does not
 load the demos' `.env`, register their filing tools, or use their
 read-only tool limits. Free-form Invinite financial research in Pi is not
 part of this example yet.
@@ -90,12 +111,13 @@ part of this example yet.
 ## Project status
 
 A terminal example for financial research with the Invinite Data API and the
-Pi agent harness. It answers two fixed questions: what NVIDIA reported for
-three executives in its FY2026 Summary Compensation Table, and how Microsoft's
-Intelligent Cloud operating income changed from FY2024 to FY2025 on a comparable basis.
+Pi agent harness. It answers three fixed questions: what NVIDIA reported for
+three executives in its FY2026 Summary Compensation Table, how Microsoft's
+Intelligent Cloud operating income changed from FY2024 to FY2025 on a comparable basis,
+and how Apple's May 2025 buyback authorization differs from its prior repurchases.
 
-**Status:** Both cases verified in separate clean live runs, against their
-original SEC filings.
+**Status:** NVIDIA and Microsoft were verified in separate clean live runs.
+Apple is verified offline only.
 [NVIDIA run evidence](tasks/pi-research-terminal-v1/X-3-live-run-and-demo-handoff.md#findings--2026-12-05) ·
 [Microsoft run evidence](tasks/pi-research-terminal-microsoft/X-3-demo-and-editorial-handoff.md#findings).
 

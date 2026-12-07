@@ -6,6 +6,7 @@ import { InMemoryCredentialStore } from "@earendil-works/pi-ai";
 import Type from "typebox";
 import { Failure, filingWorkflow, httpFailure, safeFailure, type FilingTransport } from "./filing-evidence.ts";
 import { microsoftWorkflow } from "./microsoft-evidence.ts";
+import { appleBuybackWorkflow } from "./apple-buyback-evidence.ts";
 
 export const MODEL = "claude-opus-5-5";
 export const QUESTION = "What did NVIDIA report as FY2026 total compensation for Jensen Huang, Colette Kress and Ajay Puri?";
@@ -13,6 +14,9 @@ export const TOOL_NAMES = ["find_nvidia_filing", "open_nvidia_table"] as const;
 
 export const MICROSOFT_QUESTION = "Did Microsoft’s Intelligent Cloud operating income fall 10% or rise 18%?";
 export const MICROSOFT_TOOLS = ["find_microsoft_reports", "open_microsoft_tables"] as const;
+
+export const APPLE_QUESTION = "Did Apple spend $100 billion on buybacks, or did its board only authorize that amount?";
+export const APPLE_TOOLS = ["find_apple_buyback_sources", "open_apple_buyback_passages"] as const;
 
 function emptyResources(systemPrompt: string): ResourceLoader {
   const runtime = createExtensionRuntime();
@@ -103,6 +107,16 @@ export function collectMicrosoftEvidence(transport: Pick<FilingTransport, "call"
     { name: MICROSOFT_TOOLS[1], label: "Open both tables", description: "Open the exact tables and recast disclosure after both reports were found.", execute: workflow.read, result: "The app has the verified evidence. Stop." },
   ], "Use find_microsoft_reports by itself, then open_microsoft_tables by itself only after both reports were found. Then stop. The application validates, calculates and displays the answer. Do not generate amounts or citations.", key, signal, fetchModel);
   return collect(harness, MICROSOFT_QUESTION, MICROSOFT_TOOLS, signal, onStep);
+}
+
+export function collectAppleBuybackEvidence(transport: Pick<FilingTransport, "call">, key: string, signal: AbortSignal,
+  onStep: (tool: typeof APPLE_TOOLS[number]) => void, fetchModel = globalThis.fetch) {
+  const workflow = appleBuybackWorkflow(transport, signal);
+  const harness = makeHarness(workflow, [
+    { name: APPLE_TOOLS[0], label: "Find both sources", description: "Find the pinned Apple 8-K exhibit and 10-Q passages.", execute: workflow.search, result: "Both passages located. Open them next." },
+    { name: APPLE_TOOLS[1], label: "Open both passages", description: "Open the exact exhibit and Note 7 passages after a successful find.", execute: workflow.read, result: "The app has the verified evidence. Stop." },
+  ], "Use find_apple_buyback_sources by itself, then open_apple_buyback_passages by itself only after both sources were found. Then stop. The application validates and displays the authorization and actual repurchases. Do not generate amounts or citations.", key, signal, fetchModel);
+  return collect(harness, APPLE_QUESTION, APPLE_TOOLS, signal, onStep);
 }
 
 async function collect<E, N extends string>(pendingHarness: Promise<{
