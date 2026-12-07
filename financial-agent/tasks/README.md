@@ -6,6 +6,7 @@ Author tasklists in this project's `tasks/<feature>/` directory. Each tasklist o
 | --- | --- | --- |
 | [Pi Research Terminal v1](pi-research-terminal-v1/README.md) | One NVIDIA proxy question, verified terminal output, and a recordable run | Complete |
 | [Pi Research Terminal: Microsoft](pi-research-terminal-microsoft/README.md) | Microsoft Intelligent Cloud: as-reported vs. recast FY2024, verified comparison and demo | Complete |
+| [Pi Research Terminal: Apple buybacks](pi-research-terminal-apple-buybacks/README.md) | New authorization vs. prior actual repurchases, with two exact SEC sources | Planned |
 
 From the repository root:
 
