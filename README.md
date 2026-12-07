@@ -22,8 +22,7 @@ and source control. Include an `.env.example` with placeholders where needed.
 
 ## Project tasklists
 
-Each project owns its plans in `<project>/tasks/`. Start with [Pi Research
-Terminal v1](financial-agent/tasks/pi-research-terminal-v1/README.md). From the repository root, use `/write-tasks <project>/tasks/<feature> <goal>`, `/validate-tasklist <path>` or `/execute-tasklist <path>`. The shared workflow skills are in [`.claude/skills/`](.claude/skills/); the current plan is not an implemented example.
+Each project owns its plans in `<project>/tasks/`. The [Financial Research Agent task index](financial-agent/tasks/README.md) lists the implemented Pi examples and the [Apple buybacks demo](financial-agent/tasks/pi-research-terminal-apple-buybacks/README.md) (offline verified). From the repository root, use `/write-tasks <project>/tasks/<feature> <goal>`, `/validate-tasklist <path>` or `/execute-tasklist <path>`. The shared workflow skills are in [`.claude/skills/`](.claude/skills/).
 
 ## Git workflows
 
