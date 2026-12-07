@@ -83,6 +83,14 @@ to **$100B** from the **$48.3B** it reported repurchasing in the six months
 ended March 29, 2025, before that authorization. It prints the SEC link for
 each fact and does not compare the amounts as a ratio.
 
+For screenshots, open a branded browser preview of the actual offline terminal
+output. It embeds the Invinite mark in the top-left header and keeps the offline
+label and both SEC references visible. It does not record video or read credentials.
+
+```sh
+npm run --silent capture:apple-buybacks > apple-buybacks-preview.html
+```
+
 Live mode uses the credential setup above. It makes at most two bounded
 searches and two exact MCP reads (up to 202 Data credits at the documented
 rates), plus at most three model requests. It does not retry or fall back to
