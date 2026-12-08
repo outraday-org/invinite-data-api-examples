@@ -43,3 +43,5 @@ Try: “What net sales did Costco report for fiscal 2025, and in what units?” 
 ## History
 
 The fixed NVIDIA, Microsoft and Apple demo commands have been retired. Their [task records](tasks/README.md) preserve previous verification, including the distinction between offline fixtures and prior live runs. The [Pi Financial Agent tasklist](tasks/pi-financial-agent/README.md) tracks the new entry point.
+
+The branded Apple buybacks HTML preview depended on the retired offline demo. Its capture script is preserved in Git history at `909e5c9`; it is not an active command. The [Invinite mark](assets/invinite-mark.svg) remains available as an asset.
