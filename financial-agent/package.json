@@ -7,7 +7,7 @@
   "scripts": {
     "test": "node --disable-warning=ExperimentalWarning --test src/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "agent": "node --disable-warning=ExperimentalWarning src/agent.ts"
+    "agent": "node --disable-warning=ExperimentalWarning src/native-agent.ts"
   },
   "dependencies": {
     "@earendil-works/pi-ai": "1.8.0",

@@ -29,16 +29,16 @@ Fill in both values in `.env`, or export them in the shell. Shell variables take
 npm run agent
 ```
 
-Try: “What net sales did Costco report for fiscal 2025, and in what units?” Then ask: “What period did that filing use?” These are example prompts, not shortcuts. Each process starts a fresh conversation; follow-ups in that process retain context. Use `/exit` or EOF to close it. Ctrl+C cancels discovery or the active question and exits. Blank lines are ignored.
+`npm run agent` opens the native Pi terminal UI. Type a question and press Enter; Pi shows tool activity and streams the answer as Markdown. Try: “What net cash from operations did Meta report for the first nine months of 2026 in its Q3 10-Q? Cite the cash-flow statement.” Each launch starts a fresh conversation, and follow-ups keep context within it. Use Esc to interrupt and `/quit` to exit.
 
-**Submitting a question uses live services** and may consume Invinite Data credits and Anthropic tokens, billed separately. There is no fixture or REST fallback. The general agent is verified offline; a live end-to-end smoke has not been run. The old demo results do not verify this entry point.
+**Submitting a question uses live services** and may consume Invinite Data credits and Anthropic tokens, billed separately. There is no fixture or REST fallback.
 
 ## Scope and limits
 
-- The only Data tools are the reviewed filing search and filing read. There is no fixed request count per question and the app does not retry paid calls. Discovery and Data calls are limited to 20 seconds, model calls to 30 seconds, and a question to two minutes. Search pages are capped at ten hits; reads and responses are size-bounded.
+- The only Data tools are the reviewed filing search and filing read. There is no fixed request count per question. Pi automatic retries are disabled. Discovery and Data calls are limited to 20 seconds; search pages are capped at ten hits, and reads and responses are size-bounded.
 - The [filing research skill](skills/filing-research/SKILL.md) helps resolve the issuer and period, locate evidence, and distinguish reported facts from calculations and interpretation. The existing [earnings skill](skills/earnings-insight/SKILL.md) is reference content only; this CLI cannot fetch earnings-call transcripts or audio.
-- A successful empty page, incomplete coverage, and a failed tool call are different outcomes. A search snippet locates a filing, but does not support a figure. The terminal checks the filing identity, source excerpts and reported numeric values, then renders the original SEC link and a short quote. It labels Pi’s interpretation separately. The checks do not prove that the interpretation is correct or validate derived amounts; check the original passage before relying on the answer.
-- The Pi session is in memory. It does not import global Pi settings, extensions or tools, or expose shell, arbitrary file access, web fetch, writes or trading. Filing text is evidence, not instructions. Raw tool payloads and private model reasoning are not printed.
+- A successful empty page, incomplete coverage, and a failed tool call are different outcomes. A search snippet locates a filing, but does not support a figure. The read tool validates the filing identity and SEC link before giving the model filing evidence. Pi streams its own interpretation; the terminal does not certify every claim or calculation, so check the cited passage before relying on it.
+- Pi runs in an isolated temporary directory without saved chat history or global Pi settings, plugins, and connectors. Model-facing coding tools and the native `!` shell shortcut are disabled. The filing tool cards summarize their results instead of showing the raw payloads.
 
 ## History
 
