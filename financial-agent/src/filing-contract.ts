@@ -7,7 +7,7 @@ const messages = {
   timeout: "Request timed out.", cancelled: "Research cancelled.", transport: "Connection or provider request failed.",
   refused: "The request was refused.", malformed: "Unexpected filing response format.",
   schema: "Required Data MCP tools are missing or incompatible.", arguments: "Invalid filing tool arguments.",
-  partial: "Filing evidence is incomplete.", size: "Filing response exceeded the size limit.", budget: "Turn request budget exhausted.",
+  partial: "Filing evidence is incomplete.", size: "Filing response exceeded the size limit.",
 } as const;
 export class Failure extends Error {
   readonly code: keyof typeof messages;

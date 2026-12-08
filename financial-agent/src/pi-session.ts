@@ -11,7 +11,6 @@ import { ResearchEvidence } from "./filing-research.ts";
 
 export const MODEL = "claude-opus-5-5";
 const skillName = "filing-research";
-const maxRequests = 6;
 const turnTimeout = 120_000;
 export const maxQuestionChars = 4_000;
 
@@ -46,7 +45,7 @@ async function reviewedResources() {
 }
 
 type Turn = {
-  modelCalls: number; dataCalls: number; signal: AbortSignal; failure?: Failure; modelDeadline?: AbortSignal;
+  signal: AbortSignal; failure?: Failure; modelDeadline?: AbortSignal;
   activity: Map<string, string>; onActivity: (line: string) => void;
 };
 const result = (text: string) => ({ content: [{ type: "text" as const, text }], details: undefined });
@@ -80,8 +79,6 @@ export async function makeSession(transport: FilingTransport, key: string, shutd
     try {
       signal.throwIfAborted();
       const args = filingArgs(name, params);
-      if (active.dataCalls >= maxRequests) throw new Failure("budget");
-      active.dataCalls++;
       const response = await transport.call(name, args, signal);
       signal.throwIfAborted();
       const outcome = evidence.receive(name, args, response);
@@ -127,8 +124,6 @@ export async function makeSession(transport: FilingTransport, key: string, shutd
         if (url.origin !== "https://api.anthropic.com" || url.pathname !== "/v1/messages" || url.username || url.password ||
             (url.search !== "" && url.search !== "?beta=true")) throw (active.failure = new Failure("refused"));
         active.signal.throwIfAborted();
-        if (active.modelCalls >= maxRequests) throw (active.failure = new Failure("budget"));
-        active.modelCalls++;
         // Unlike the adapter's headers timeout, fetch's own signal also aborts SSE reads.
         const deadline = active.modelDeadline = AbortSignal.timeout(modelTimeoutMs);
         const signal = AbortSignal.any([deadline, active.signal, ...(init?.signal ? [init.signal] : [])]);
@@ -151,7 +146,7 @@ export async function makeSession(transport: FilingTransport, key: string, shutd
       if (turn) throw new Failure("refused");
       if (question.length > maxQuestionChars) throw new Failure("arguments");
       const signal = AbortSignal.any([shutdown, parent, AbortSignal.timeout(turnTimeout)]);
-      const active: Turn = { modelCalls: 0, dataCalls: 0, signal, activity: new Map(), onActivity };
+      const active: Turn = { signal, activity: new Map(), onActivity };
       turn = active;
       const abort = () => { void session.abort().catch(() => undefined); };
       signal.addEventListener("abort", abort, { once: true });

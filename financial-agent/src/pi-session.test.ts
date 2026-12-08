@@ -224,29 +224,18 @@ test("a model response that stalls after headers hits the request deadline", { t
   } finally { clearTimeout(keepAlive); pi.close(); }
 });
 
-test("filing calls are reserved before dispatch and reset for a second turn", async () => {
-  const batch = Array.from({ length: 7 }, (_, index) => ({ tool: "search_filings", args: { q: `disclosure ${index}` } }));
-  const { fetcher } = scripted([batch, '{"status":"missing"}', batch, '{"status":"missing"}']);
-  let calls = 0;
-  const pi = await makeSession({ async call() { calls++; await Promise.resolve(); return searchResult({ empty: true }); } },
-    "offline-model", signal(), fetcher);
+test("a question can make more than six filing calls and model requests", async () => {
+  const searches = Array.from({ length: 7 }, (_, index) => ({ tool: "search_filings", args: { q: `disclosure ${index}` } }));
+  const { requests, fetcher } = scripted([...searches, '{"status":"missing"}']);
+  const queries: unknown[] = [];
+  const pi = await makeSession({ async call(name, args) {
+    assert.equal(name, "search_filings");
+    queries.push(args);
+    return searchResult({ empty: true });
+  } }, "offline-model", signal(), fetcher);
   try {
-    for (const [question, count] of [["First set of searches", 6], ["Second set of searches", 12]] as const) {
-      const activity: string[] = [];
-      assert.match(await pi.ask(question, signal(), step => activity.push(step)), missing);
-      assert.equal(calls, count);
-      assert.equal(activity.filter(step => step.includes("budget exhausted")).length, 1);
-    }
-  } finally { pi.close(); }
-});
-
-test("model request limit is per question, not per session", async () => {
-  const { requests, fetcher } = scripted(Array.from({ length: 12 }, () => ({ tool: "search_filings", args: searchArgs })));
-  const pi = await makeSession({ async call() { return searchResult({ empty: true }); } }, "offline-model", signal(), fetcher);
-  try {
-    await assert.rejects(pi.ask("First question with too many tool calls", signal()), { code: "budget" });
-    assert.equal(requests.length, 6);
-    await assert.rejects(pi.ask("A second question with its own limit", signal()), { code: "budget" });
-    assert.equal(requests.length, 12);
+    assert.match(await pi.ask("Search across several disclosures", signal()), missing);
+    assert.deepEqual(queries, searches.map(({ args }) => ({ limit: 10, ...args })));
+    assert.equal(requests.length, 8);
   } finally { pi.close(); }
 });
