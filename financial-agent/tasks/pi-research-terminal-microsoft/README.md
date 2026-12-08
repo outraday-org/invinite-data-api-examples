@@ -1,5 +1,7 @@
 # Microsoft Intelligent Cloud · Pi Research Terminal follow-up
 
+> Historical record: the demo command below was retired. See [`npm run agent`](../../README.md#run-it) for the current entry point.
+
 Build one more reproducible research case for the personal X series: **Did Microsoft’s Intelligent Cloud operating income fall 10% or rise 18%?** The lesson is that the comparison basis can change the conclusion even when all three numbers are reported correctly.
 
 This tasklist belongs to the standalone `financial-agent/` project. Run it from the Examples repository root, on its own branch when execution starts. No Invinite app dependency, cross-checkout code import, or Convex tooling is needed.

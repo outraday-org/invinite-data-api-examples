@@ -1,5 +1,7 @@
 # 2 · Calculate and explain the segment comparison
 
+> Historical record: the demo command below was retired. See [`npm run agent`](../../README.md#run-it) for the current entry point.
+
 > **Status: DONE**
 
 ## Goal

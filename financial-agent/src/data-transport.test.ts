@@ -2,95 +2,121 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { connectData, verifyCatalog } from "./data-transport.ts";
 import contract from "./filing-tool-contract.json" with { type: "json" };
-import { FILING, READ, SEARCH, Failure, filingWorkflow } from "./filing-evidence.ts";
-import { offlineDocument, offlineRead, offlineSearch } from "./offline-fixture.ts";
+import { readArgs, readResult, searchArgs, searchResult } from "./test-fixtures.ts";
 
-function server({ catalog = contract, callStatus = 200, hang = false } = {}) {
+function server({ pages = [{ tools: contract }] as { tools: typeof contract; nextCursor?: string }[], status = 200,
+  stall = "", raw, result, redirect = false, protocol }: { pages?: { tools: typeof contract; nextCursor?: string }[]; status?: number;
+  stall?: string; raw?: () => Response; result?: unknown; redirect?: boolean; protocol?: string } = {}) {
   const requests: { method: string; params: unknown }[] = [];
+  const started = Promise.withResolvers<AbortSignal>();
+  let page = 0;
   const fetcher: typeof fetch = async (input, init) => {
     assert.equal(String(input), "https://api.data.invinite.com/mcp");
     assert.equal(init?.redirect, "error");
-    assert.equal(new Headers(init.headers).get("authorization"), "Bearer offline-test");
+    assert.equal(new Headers(init.headers).get("authorization"), "Bearer offline-data");
     if (init.method === "GET") return new Response(null, { status: 405 });
     const { method, params, id } = JSON.parse(String(init.body));
     requests.push({ method, params });
-    if (method.startsWith("notifications/")) return new Response(null, { status: 202 });
-    const respond = (result: unknown) => Response.json({ jsonrpc: "2.0", id, result });
-    if (method === "initialize") return respond({ protocolVersion: params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "offline", version: "0" } });
-    if (method === "tools/list") return respond({ tools: catalog });
-    assert.equal(method, "tools/call");
-    if (hang) {
+    if (method === stall) {
       const signal = init.signal!;
+      started.resolve(signal);
       if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener("abort", () => resolve(), { once: true }));
       signal.throwIfAborted();
     }
-    if (callStatus !== 200) return new Response("private error", { status: callStatus });
-    return respond(params.name === "search_filings" ? offlineSearch() : offlineRead());
+    if (redirect) return new Response(null, { status: 302, headers: { Location: "https://example.test/mcp" } });
+    if (method.startsWith("notifications/")) return new Response(null, { status: 202 });
+    const respond = (result: unknown) => Response.json({ jsonrpc: "2.0", id, result });
+    if (method === "initialize") return respond({ protocolVersion: protocol ?? params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "offline", version: "0" } });
+    if (method === "tools/list") return respond(pages[page++]);
+    assert.equal(method, "tools/call");
+    if (raw) return raw();
+    if (status !== 200) return new Response("private error", { status });
+    return respond(result ?? (params.name === "search_filings" ? searchResult() : readResult()));
   };
-  return { requests, fetcher };
+  return { requests, fetcher, started: started.promise };
 }
+const signal = () => new AbortController().signal;
 
-test("deployed catalog check uses both schemas and ignores unrelated tools", () => {
+test("catalog verifies both schemas, rejects duplicates, and ignores unrelated tools", () => {
   assert.doesNotThrow(() => verifyCatalog([...contract, { name: "unrelated" }]));
   assert.throws(() => verifyCatalog(contract.slice(1)), { code: "schema" });
+  assert.throws(() => verifyCatalog([...contract, contract[0]]), { code: "schema" });
+  assert.throws(() => verifyCatalog([{ ...contract[0], execution: { taskSupport: "required" } }, contract[1]]), { code: "schema" });
   const drift = structuredClone(contract);
   drift[0].inputSchema.properties.blocks!.type = "array";
   assert.throws(() => verifyCatalog(drift), { code: "schema" });
 });
 
-test("the real MCP client discovers the catalog before issuing the two exact tool requests", async () => {
-  const { requests, fetcher } = server();
-  const run = new AbortController();
-  const transport = await connectData("offline-test", run.signal, fetcher);
+test("real Streamable HTTP client discovers both pages and only dispatches valid approved tools", async () => {
+  const { requests, fetcher } = server({ pages: [{ tools: [contract[0]], nextCursor: "second" }, { tools: [contract[1]] }] });
+  const data = await connectData("offline-data", signal(), fetcher);
   try {
-    const workflow = filingWorkflow(transport, run.signal);
-    await workflow.search();
-    await workflow.read();
-    assert.equal(workflow.evidence?.path, "mcp");
-    assert.deepEqual(requests.map(request => request.method), ["initialize", "notifications/initialized", "tools/list", "tools/call", "tools/call"]);
+    await assert.rejects(data.call("write_trade" as never, {}, signal()), { code: "refused" });
+    for (const invalid of [{ q: " " }, { q: "ab", limit: 50 }, { q: "ab", cursor: "any" }, { q: "x".repeat(257) },
+      { q: "sales", extra: "secret" }, { q: "sales", filed_from: "2026-02-31" }]) {
+      await assert.rejects(data.call("search_filings", invalid, signal()), { code: "arguments" });
+    }
+    await assert.rejects(data.call("read_filing", { version_id: "guess" }, signal()), { code: "arguments" });
+    await assert.rejects(data.call("read_filing", { ...readArgs, blocks: "b00001-b99999" }, signal()), { code: "arguments" });
+    await assert.rejects(data.call("read_filing", { ...readArgs, blocks: "b00321,b00321" }, signal()), { code: "arguments" });
+    assert.equal(requests.filter(request => request.method === "tools/call").length, 0);
+    assert.deepEqual(await data.call("search_filings", searchArgs, signal()), searchResult());
+    assert.deepEqual(await data.call("read_filing", readArgs, signal()), readResult());
+    assert.deepEqual(requests.map(request => request.method), ["initialize", "notifications/initialized", "tools/list", "tools/list", "tools/call", "tools/call"]);
     assert.deepEqual(requests.slice(-2).map(request => request.params), [
-      { name: "search_filings", arguments: SEARCH }, { name: "read_filing", arguments: READ },
+      { name: "search_filings", arguments: searchArgs }, { name: "read_filing", arguments: { ...readArgs, max_chars: 12000 } },
     ]);
-  } finally { await transport.close(); }
+  } finally { await data.close(); }
 });
 
-test("REST reads only the pinned version and block without following redirects", async () => {
-  const { fetcher } = server();
-  const run = new AbortController();
-  const transport = await connectData("offline-test", run.signal, async (input, init) => {
-    if (String(input).endsWith("/mcp")) return fetcher(input, init);
-    assert.equal(String(input), `https://api.data.invinite.com/v1/document-versions/${FILING.version_id}?blocks=${FILING.block}`);
-    assert.equal(init?.redirect, "error");
-    assert.equal(new Headers(init.headers).get("authorization"), "Bearer offline-test");
-    return Response.json(offlineDocument());
-  });
-  try { assert.deepEqual(await transport.readExact(run.signal), offlineDocument()); }
-  finally { await transport.close(); }
+test("discovery refuses cursor loops, redirects and incompatible protocol versions", async () => {
+  const cycle = server({ pages: [{ tools: [], nextCursor: "repeat" }, { tools: [], nextCursor: "repeat" }] });
+  await assert.rejects(connectData("offline-data", signal(), cycle.fetcher), { code: "schema" });
+  const redirect = server({ redirect: true });
+  await assert.rejects(connectData("offline-data", signal(), redirect.fetcher), { code: "transport" });
+  assert.equal(redirect.requests.length, 1);
+  const incompatible = server({ protocol: "1900-01-01" });
+  await assert.rejects(connectData("offline-data", signal(), incompatible.fetcher), { code: "transport" });
+  assert.deepEqual(incompatible.requests.map(request => request.method), ["initialize"]);
 });
 
-test("HTTP failure does not retry and cancels in-flight calls at the HTTP layer", async () => {
+test("safe failures distinguish HTTP status, tool refusal, malformed result and oversized body", async () => {
   for (const [status, code] of [[401, "credentials"], [402, "limit"], [403, "denied"], [429, "limit"], [504, "timeout"]] as const) {
-    const { fetcher, requests } = server({ callStatus: status });
-    const { signal } = new AbortController();
-    const transport = await connectData("offline-test", signal, fetcher);
+    const { fetcher, requests } = server({ status });
+    const data = await connectData("offline-data", signal(), fetcher);
     try {
-      await assert.rejects(transport.call("search_filings", SEARCH, signal), { code });
+      await assert.rejects(data.call("search_filings", searchArgs, signal()), { code });
       assert.equal(requests.filter(request => request.method === "tools/call").length, 1);
-    } finally { await transport.close(); }
+    } finally { await data.close(); }
   }
-  const { fetcher } = server({ hang: true });
-  const started = Promise.withResolvers<AbortSignal>();
-  const transport = await connectData("offline-test", new AbortController().signal, (input, init) => {
-    if (String(init?.body).includes('"tools/call"')) started.resolve(init!.signal!);
-    return fetcher(input, init);
-  });
+  for (const [options, code] of [
+    [{ result: { isError: true, content: [{ type: "text", text: "private error" }] } }, "refused"],
+    [{ result: { content: [], structuredContent: { operations: ["searchFilings"], data: "bad", next: "" } } }, "malformed"],
+    [{ raw: () => new Response("x".repeat(513 * 1024), { headers: { "content-type": "application/json" } }) }, "size"],
+  ] as const) {
+    const data = await connectData("offline-data", signal(), server(options).fetcher);
+    try { await assert.rejects(data.call("search_filings", searchArgs, signal()), { code }); }
+    finally { await data.close(); }
+  }
+});
+
+test("cancellation reaches discovery and in-flight requests at fetch", async () => {
+  const discovery = server({ stall: "tools/list" });
+  const run = new AbortController();
+  const pending = assert.rejects(connectData("offline-data", run.signal, discovery.fetcher), { code: "cancelled" });
+  const discoverySignal = await discovery.started;
+  run.abort();
+  assert.equal(discoverySignal.aborted, true);
+  await pending;
+
+  const { fetcher, started } = server({ stall: "tools/call" });
+  const data = await connectData("offline-data", signal(), fetcher);
   const call = new AbortController();
   try {
-    const result = transport.call("search_filings", SEARCH, call.signal);
-    const rejected = assert.rejects(result, (error: unknown) => error instanceof Failure && error.code === "timeout");
-    const httpSignal = await started.promise;
+    const rejected = assert.rejects(data.call("search_filings", searchArgs, call.signal), { code: "timeout" });
+    const httpSignal = await started;
     call.abort(new DOMException("fixture timeout", "TimeoutError"));
     assert.equal(httpSignal.aborted, true);
     await rejected;
-  } finally { await transport.close(); }
+  } finally { await data.close(); }
 });

@@ -8,7 +8,7 @@ to each project as its first workflow is verified.
 
 | Project | First workflow |
 | --- | --- |
-| [Financial Research Agent](financial-agent/README.md) | First project. Ask a question in a Pi-based terminal and get a source-linked table using read-only Data MCP tools. |
+| [Financial Research Agent](financial-agent/README.md) | Ask free-form filing questions and follow-ups in a Pi terminal using read-only Data MCP; get answers with links to retrieved evidence. |
 | [Financial Statements](financial-statements/PLAN.md) | Open a statement in the browser or look up one value, period and filing source in the terminal. |
 | [Financial Charts](financial-charts/PLAN.md) | Compare revenue and margin in the browser or scan both series in the terminal. |
 | [Alert Manager and Filing Radar](alert-manager/PLAN.md) | Manage alert rules and webhook deliveries in the browser. Watch new filings in the terminal, then add news and account alert events to the same connection. |
@@ -22,7 +22,7 @@ and source control. Include an `.env.example` with placeholders where needed.
 
 ## Project tasklists
 
-Each project owns its plans in `<project>/tasks/`. The [Financial Research Agent task index](financial-agent/tasks/README.md) lists the implemented Pi examples and the [Apple buybacks demo](financial-agent/tasks/pi-research-terminal-apple-buybacks/README.md) (offline verified). From the repository root, use `/write-tasks <project>/tasks/<feature> <goal>`, `/validate-tasklist <path>` or `/execute-tasklist <path>`. The shared workflow skills are in [`.claude/skills/`](.claude/skills/).
+Each project owns its plans in `<project>/tasks/`. The [Financial Research Agent task index](financial-agent/tasks/README.md) lists the interactive agent and the historical fixed demos. From the repository root, use `/write-tasks <project>/tasks/<feature> <goal>`, `/validate-tasklist <path>` or `/execute-tasklist <path>`. The shared workflow skills are in [`.claude/skills/`](.claude/skills/).
 
 ## Git workflows
 

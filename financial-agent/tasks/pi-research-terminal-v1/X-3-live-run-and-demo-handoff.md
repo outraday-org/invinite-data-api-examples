@@ -1,5 +1,7 @@
 # 3 · Fresh-checkout run and demo handoff
 
+> Historical record: the demo command below was retired. See [`npm run agent`](../../README.md#run-it) for the current entry point.
+
 > **Status: DONE — clean live run, SEC comparison and local clip verified**
 
 ## Goal

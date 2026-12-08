@@ -1,5 +1,7 @@
 # 1 · Pi session and filing evidence
 
+> Historical record: the demo command below was retired. See [`npm run agent`](../../README.md#run-it) for the current entry point.
+
 > **Status: DONE — offline acceptance verified**
 
 ## Goal

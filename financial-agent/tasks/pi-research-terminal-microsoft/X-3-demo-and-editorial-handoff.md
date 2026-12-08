@@ -1,5 +1,7 @@
 # 3 · Reproduce the Microsoft run and prepare the personal thread
 
+> Historical record: the demo command below was retired. See [`npm run agent`](../../README.md#run-it) for the current entry point.
+
 > **Status: DONE** — live run verified, clip local, thread drafted but not published.
 
 ## Goal

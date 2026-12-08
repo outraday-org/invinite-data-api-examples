@@ -1,5 +1,7 @@
 # Run the Apple case in Pi
 
+> Historical record: the demo command below was retired. See [`npm run agent`](../../README.md#run-it) for the current entry point.
+
 > **Status: BLOCKED** — offline command verified; the bounded live search did not locate the pinned 8-K exhibit on an incomplete results page.
 
 ## Goal
