@@ -100,6 +100,23 @@ test("safe failures distinguish HTTP status, tool refusal, malformed result and 
   }
 });
 
+test("a tool-level quota, rate or delivery refusal never triggers another billable call", async () => {
+  for (const [status, reason, code] of [
+    [402, "insufficient_credits", "limit"],
+    [429, "rate_limited", "limit"],
+    [503, "unavailable", "transport"],
+  ] as const) {
+    const { fetcher, requests } = server({
+      result: { isError: true, content: [{ type: "text", text: `Error ${status} (${reason}) from searchFilings: upstream detail` }] },
+    });
+    const data = await connectData("offline-data", signal(), fetcher);
+    try {
+      await assert.rejects(data.call("search_filings", searchArgs, signal()), { code });
+      assert.equal(requests.filter(request => request.method === "tools/call").length, 1);
+    } finally { await data.close(); }
+  }
+});
+
 test("cancellation reaches discovery and in-flight requests at fetch", async () => {
   const discovery = server({ stall: "tools/list" });
   const run = new AbortController();

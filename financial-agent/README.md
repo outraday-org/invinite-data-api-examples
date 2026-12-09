@@ -31,7 +31,7 @@ npm run agent
 
 `npm run agent` opens the native Pi terminal UI. Type a question and press Enter; Pi shows tool activity and streams the answer as Markdown. Try: “What net cash from operations did Meta report for the first nine months of 2026 in its Q3 10-Q? Cite the cash-flow statement.” Each launch starts a fresh conversation, and follow-ups keep context within it. Use Esc to interrupt and `/quit` to exit.
 
-**Submitting a question uses live services** and may consume Invinite Data credits and Anthropic tokens, billed separately. There is no fixture or REST fallback.
+**Submitting a question uses live services** and may consume Invinite Data credits and Anthropic tokens, billed separately. There is no fixed credit price per question: check the server's published base cost for filing search and document-version reads, and your Invinite Data usage for actual debits. This example does not calculate the charge or retry a refused tool call. There is no fixture or REST fallback.
 
 ## Scope and limits
 
