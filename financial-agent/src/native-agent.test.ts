@@ -7,7 +7,7 @@ import test from "node:test";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { nativePiArgs } from "./native-agent.ts";
 import { installFilingTools } from "./native-filing-extension.ts";
-import { readArgs, readResult, searchArgs, searchResult, url } from "./test-fixtures.ts";
+import { accession, readArgs, readResult, searchArgs, searchResult, url } from "./test-fixtures.ts";
 
 test("launches the pinned native Pi CLI without other connections, coding tools, or persistent sessions", () => {
   const args = nativePiArgs("isolated-test-dir");
@@ -45,20 +45,47 @@ test("native extension exposes only local research and bounded filing operations
   t.after(() => { if (key === undefined) delete process.env.INVINITE_DATA_API_KEY; else process.env.INVINITE_DATA_API_KEY = key; });
   let connectionCount = 0;
   let closeCount = 0;
+  let partial = false;
   installFilingTools(pi, async () => {
     connectionCount++;
     return {
-      async call(name) { return name === "search_filings" ? searchResult() : readResult(); },
+      async call(name, args) {
+        if (name === "search_filings") return searchResult();
+        if (name === "list_filings") return { structuredContent: {
+          operations: ["listFilings"], next: "untrusted listing hint",
+          data: [{ accession, form: "NT 10-Q", filing_date: "2026-02-01", internal: "untrusted field" }],
+          has_more: partial, next_cursor: partial ? "cursor" : null, meta: { coverage: { state: "complete" } },
+        } };
+        const read = readResult();
+        if (args && typeof args === "object" && "accession" in args) {
+          read.structuredContent.operations.unshift("getFiling");
+          Object.assign(read.structuredContent.data.selection, { blocks: null, pages: "1" });
+        }
+        return read;
+      },
       async close() { closeCount++; },
     };
   });
-  assert.deepEqual([...toolMap.keys()], ["load_skill", "search_filings", "read_filing"]);
+  assert.deepEqual([...toolMap.keys()], ["load_skill", "search_filings", "list_filings", "read_filing"]);
   assert.deepEqual(hooks.get("tool_call")?.({ toolName: "bash" }), { block: true, reason: "This terminal only exposes read-only filing research tools." });
   assert.match((await toolMap.get("load_skill")!.execute("s", { name: "filing-research" })).content[0].text, /filing-research/u);
   await toolMap.get("search_filings")!.execute("a", searchArgs);
   const read = await toolMap.get("read_filing")!.execute("b", readArgs);
   assert.equal(JSON.parse(read.content[0].text).source, url);
   assert.doesNotMatch(read.details.label, /https|raw read preview/);
+  const listing = toolMap.get("list_filings")!;
+  const filters = { symbol: "EXAMPLE", form: "10-Q,NT 10-Q", filed_from: "2026-01-01" };
+  assert.deepEqual(JSON.parse((await listing.execute("list", filters)).content[0].text), {
+    status: "found", evidence: [{ accession, form: "NT 10-Q", filed: "2026-02-01" }],
+  });
+  partial = true;
+  assert.equal(JSON.parse((await listing.execute("partial", filters)).content[0].text).status, "incomplete");
+  await assert.rejects(listing.execute("unscoped", { form: "10-Q" }), { code: "arguments" });
+  const readTool = toolMap.get("read_filing")!;
+  assert.equal(JSON.parse((await readTool.execute("by-accession", { accession, pages: "1" })).content[0].text).source, url);
+  await assert.rejects(readTool.execute("wrong-accession", { accession: "0001234567-26-000002", pages: "1" }), { code: "malformed" });
+  await assert.rejects(readTool.execute("wrong-page", { accession, pages: "2" }), { code: "partial" });
+  await assert.rejects(readTool.execute("large-range", { accession, pages: "1-3" }), { code: "arguments" });
   await hooks.get("session_shutdown")?.();
   assert.equal(connectionCount, 1);
   assert.equal(closeCount, 1);

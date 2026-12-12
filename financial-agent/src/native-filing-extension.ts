@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import Type from "typebox";
 import { connectData } from "./data-transport.ts";
-import { Failure, filingArgs, filingPayload, readSchema, record, safeFailure, searchSchema, type FilingName } from "./filing-contract.ts";
+import { Failure, filingArgs, filingPayload, isFilingName, listSchema, readSchema, record, safeFailure, searchSchema, type FilingName } from "./filing-contract.ts";
 import { ResearchEvidence } from "./filing-research.ts";
 import { brandHeader } from "./native-brand.ts";
 
@@ -38,7 +38,7 @@ export function installFilingTools(pi: ExtensionAPI, connect = connectData) {
       const response = await data.call(name, checked, request);
       const outcome = evidence.receive(name, checked, response);
       // receive has already checked that a read's SEC URL matches its accession and filename.
-      const source = name === "read_filing" ? record(record(filingPayload(name, response).data)?.source)?.url : undefined;
+      const source = name === "read_filing" ? record(record(filingPayload(name, response, checked).data)?.source)?.url : undefined;
       const label = { found: "Filing evidence returned", empty: "No matches (complete page)", incomplete: "Search coverage or evidence is incomplete" }[outcome.status];
       return result(JSON.stringify({ status: outcome.status, evidence: outcome.data, source }), label);
     } catch (error) {
@@ -59,7 +59,11 @@ export function installFilingTools(pi: ExtensionAPI, connect = connectData) {
     parameters: searchSchema, execute: (_id, params, signal) => invoke("search_filings", params, signal), renderResult: render,
   });
   pi.registerTool({
-    name: "read_filing", label: "Read filing evidence", description: "Read specific blocks from a discovered filing; use the returned SEC URL for citations. Pass one hit’s block or a contiguous range.",
+    name: "list_filings", label: "List SEC filings", description: "Check which forms a company filed in a date window without relying on search terms. Filter by exact form types, e.g. 10-Q,NT 10-Q. Filing metadata is not the document text.",
+    parameters: listSchema, execute: (_id, params, signal) => invoke("list_filings", params, signal), renderResult: render,
+  });
+  pi.registerTool({
+    name: "read_filing", label: "Read filing evidence", description: "Read specific blocks or one to two pages of a filing and cite the returned SEC URL. Pass the primary filing accession from the listing with a page selector, or use a document version from a text search.",
     parameters: readSchema, execute: (_id, params, signal) => invoke("read_filing", params, signal), renderResult: render,
   });
   pi.on("session_start", (_event, ctx) => {
@@ -69,7 +73,7 @@ export function installFilingTools(pi: ExtensionAPI, connect = connectData) {
     }));
   });
   pi.on("tool_call", (event) => {
-    if (!["load_skill", "search_filings", "read_filing"].includes(event.toolName)) {
+    if (event.toolName !== "load_skill" && !isFilingName(event.toolName)) {
       return { block: true, reason: "This terminal only exposes read-only filing research tools." };
     }
   });

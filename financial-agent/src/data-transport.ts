@@ -116,7 +116,7 @@ export async function connectData(apiKey: string, runSignal: AbortSignal, fetche
       try {
         signal.throwIfAborted();
         const result = await requestContext.run({ signal, oversized }, () => client.callTool({ name, arguments: validated }, undefined, { signal, timeout }));
-        filingPayload(name, result);
+        filingPayload(name, result, validated);
         return result;
       } catch (error) { throw oversized.signal.aborted ? new Failure("size") : classify(error, signal); }
     },

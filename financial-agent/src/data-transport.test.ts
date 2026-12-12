@@ -48,7 +48,7 @@ test("catalog verifies both schemas, rejects duplicates, and ignores unrelated t
 });
 
 test("real Streamable HTTP client discovers both pages and only dispatches valid approved tools", async () => {
-  const { requests, fetcher } = server({ pages: [{ tools: [contract[0]], nextCursor: "second" }, { tools: [contract[1]] }] });
+  const { requests, fetcher } = server({ pages: [{ tools: [contract[0]], nextCursor: "second" }, { tools: contract.slice(1) }] });
   const data = await connectData("offline-data", signal(), fetcher);
   try {
     await assert.rejects(data.call("write_trade" as never, {}, signal()), { code: "refused" });

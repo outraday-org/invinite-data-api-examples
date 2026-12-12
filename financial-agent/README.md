@@ -22,7 +22,7 @@ Fill in both values in `.env`, or export them in the shell. Shell variables take
 
 | Variable | Required access |
 | --- | --- |
-| `INVINITE_DATA_API_KEY` | `search_filings` and `read_filing` on `https://api.data.invinite.com/mcp` |
+| `INVINITE_DATA_API_KEY` | `list_filings`, `search_filings` and `read_filing` on `https://api.data.invinite.com/mcp` |
 | `ANTHROPIC_API_KEY` | `claude-opus-5-5` through Pi's Anthropic adapter |
 
 ```sh
@@ -35,7 +35,7 @@ npm run agent
 
 ## Scope and limits
 
-- The only Data tools are the reviewed filing search and filing read. There is no fixed request count per question. Pi automatic retries are disabled. Discovery and Data calls are limited to 20 seconds; search pages are capped at ten hits, and reads and responses are size-bounded.
+- The Data tools are the reviewed filing list, search and read. Use the filing list to check whether a specific form was filed and the search tool to locate text. Reads can use the accession from a listing or a version ID from search; page reads are limited to two contiguous pages. There is no fixed request count per question. Pi automatic retries are disabled. Discovery and Data calls are limited to 20 seconds; list and search pages are capped at ten hits, and reads and responses are size-bounded.
 - The [filing research skill](skills/filing-research/SKILL.md) helps resolve the issuer and period, locate evidence, and distinguish reported facts from calculations and interpretation. The existing [earnings skill](skills/earnings-insight/SKILL.md) is reference content only; this CLI cannot fetch earnings-call transcripts or audio.
 - A successful empty page, incomplete coverage, and a failed tool call are different outcomes. A search snippet locates a filing, but does not support a figure. The read tool validates the filing identity and SEC link before giving the model filing evidence. Pi streams its own interpretation; the terminal does not certify every claim or calculation, so check the cited passage before relying on it.
 - Pi runs in an isolated temporary directory without saved chat history or global Pi settings, plugins, and connectors. Model-facing coding tools and the native `!` shell shortcut are disabled. The filing tool cards summarize their results instead of showing the raw payloads.

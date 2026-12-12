@@ -46,7 +46,25 @@ export class ResearchEvidence {
   }
 
   receive(name: FilingName, args: Dict, result: unknown): Outcome {
-    const payload = filingPayload(name, result);
+    const payload = filingPayload(name, result, args);
+    if (name === "list_filings") {
+      if (!Array.isArray(payload.data) || payload.data.length > Number(args.limit) ||
+          typeof payload.has_more !== "boolean" || (payload.has_more && !payload.next_cursor)) throw new Failure("malformed");
+      const forms = typeof args.form === "string" ? args.form.split(",") : undefined;
+      const rows = payload.data.map((value: unknown) => {
+        const row = record(value);
+        const accession = str(row?.accession);
+        const form = str(row?.form);
+        const filed = str(row?.filing_date);
+        const reportDate = str(row?.report_date);
+        if (!accession || !/^\d{10}-\d{2}-\d{6}$/u.test(accession) || !form || !/^[A-Z0-9/ -]{1,32}$/u.test(form) ||
+            (forms && !forms.includes(form)) || !filed || !/^\d{4}-\d{2}-\d{2}$/u.test(filed) ||
+            (typeof args.filed_from === "string" && filed < args.filed_from) || (typeof args.filed_to === "string" && filed > args.filed_to)) throw new Failure("malformed");
+        return { accession, form, filed, report_date: reportDate && /^\d{4}-\d{2}-\d{2}$/u.test(reportDate) ? reportDate : undefined };
+      });
+      const incomplete = payload.has_more || Boolean(payload.next_cursor) || record(record(payload.meta)?.coverage)?.state !== "complete";
+      return { status: incomplete ? "incomplete" : rows.length ? "found" : "empty", data: rows };
+    }
     if (name === "search_filings") {
       if (!Array.isArray(payload.data) || payload.data.length > Number(args.limit) ||
           typeof payload.has_more !== "boolean" || (payload.has_more && !payload.next_cursor)) throw new Failure("malformed");
@@ -73,9 +91,13 @@ export class ResearchEvidence {
     const selection = record(document?.selection);
     const source = record(document?.source);
     const url = version && sourceUrl(source?.url, version);
-    if (!document || !version || version.id !== args.version_id || !url || !Array.isArray(document.blocks)) throw new Failure("malformed");
+    if (!document || !version || !str(version.id) ||
+        (args.version_id !== undefined && version.id !== args.version_id) ||
+        (args.accession !== undefined && version.accession !== args.accession) ||
+        !url || !Array.isArray(document.blocks)) throw new Failure("malformed");
     if (!selection || selection.status !== "ok" || selection.truncated !== false || selection.next_block || payload.has_more || payload.next_cursor ||
-        (args.blocks !== undefined && selection.blocks !== args.blocks)) throw new Failure("partial");
+        (args.blocks !== undefined && selection.blocks !== args.blocks) ||
+        (args.pages !== undefined && selection.pages !== args.pages)) throw new Failure("partial");
     if (document.blocks.length > maxBlocks) throw new Failure("size");
     const expected = typeof args.blocks === "string" ? selectedBlocks(args.blocks) : undefined;
     const seen = new Set<string>();

@@ -55,14 +55,26 @@ export const searchSchema = Type.Object({
   mode: Type.Optional(Type.Union([Type.Literal("lexical"), Type.Literal("literal")])),
   limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 10 })),
 }, only);
-export const readSchema = Type.Object({
-  version_id: Type.String({ pattern: "^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$" }),
-  blocks: Type.Optional(Type.String({ pattern: blockPattern })),
-  max_chars: Type.Optional(Type.Integer({ minimum: 500, maximum: 12_000 })),
+export const listSchema = Type.Object({
+  symbol: Type.String({ pattern: "^(?:[A-Za-z][A-Za-z0-9.-]{0,15}|[0-9]{1,10})$" }),
+  form: Type.Optional(Type.String({ pattern: "^[A-Z0-9/-]+(?: [A-Z0-9/-]+)*(?:,[A-Z0-9/-]+(?: [A-Z0-9/-]+)*){0,3}$", maxLength: 64 })),
+  filed_from: Type.Optional(date), filed_to: Type.Optional(date),
+  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 10 })),
 }, only);
-export const filingNames = ["search_filings", "read_filing"] as const;
+const accession = Type.String({ pattern: "^[0-9]{10}-[0-9]{2}-[0-9]{6}$" });
+const versionId = Type.String({ pattern: "^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$" });
+const readFields = {
+  blocks: Type.Optional(Type.String({ pattern: blockPattern })),
+  pages: Type.Optional(Type.String({ pattern: "^[1-9][0-9]{0,3}(?:-[1-9][0-9]{0,3})?$" })),
+  max_chars: Type.Optional(Type.Integer({ minimum: 500, maximum: 12_000 })),
+};
+// Keep an object as the tool schema for providers that require an object at the root.
+export const readSchema = Type.Object({
+  version_id: Type.Optional(versionId), accession: Type.Optional(accession), ...readFields,
+}, only);
+export const filingNames = ["search_filings", "list_filings", "read_filing"] as const;
 export type FilingName = typeof filingNames[number];
-export const isFilingName = (name: string): name is FilingName => name === "search_filings" || name === "read_filing";
+export const isFilingName = (name: string): name is FilingName => filingNames.some(tool => tool === name);
 export type FilingTransport = { call(name: FilingName, args: unknown, signal: AbortSignal): Promise<unknown> };
 export type Dict = Record<string, unknown>;
 export const record = (value: unknown): Dict | undefined => value !== null && typeof value === "object" && !Array.isArray(value) ? value as Dict : undefined;
@@ -82,26 +94,38 @@ export function filingArgs(name: string, value: unknown): Dict {
     if (q.trim().length >= 2 && validDate(filed_from) && validDate(filed_to) &&
         !(filed_from && filed_to && filed_from > filed_to)) return { limit: 10, ...args };
   }
+  if (name === "list_filings" && Value.Check(listSchema, args)) {
+    const { filed_from, filed_to } = args;
+    if (validDate(filed_from) && validDate(filed_to) && !(filed_from && filed_to && filed_from > filed_to)) return { limit: 10, ...args };
+  }
   if (name === "read_filing" && Value.Check(readSchema, args)) {
-    if (args.blocks) selectedBlocks(args.blocks);
-    return { max_chars: 12_000, ...args, version_id: args.version_id.toLowerCase() };
+    const { accession: filing, version_id: version, blocks, pages } = args;
+    if (Boolean(filing) === Boolean(version) || (blocks && pages) || (filing && !blocks && !pages)) throw new Failure("arguments");
+    if (blocks) selectedBlocks(blocks);
+    if (pages) {
+      const [first, last = first] = pages.split("-").map(Number);
+      if (first > last || last - first > 1) throw new Failure("arguments");
+    }
+    return { max_chars: 12_000, ...args, ...(version ? { version_id: version.toLowerCase() } : {}) };
   }
   throw new Failure("arguments");
 }
 
 const outputSchemas = Object.fromEntries(contract.map(tool => [tool.name, Type.Unsafe(tool.outputSchema)]));
-export function filingPayload(name: FilingName, result: unknown): Dict {
+export function filingPayload(name: FilingName, result: unknown, args?: Dict): Dict {
   const envelope = record(result);
   if (!envelope) throw new Failure("malformed");
-  const operation = name === "search_filings" ? "searchFilings" : "getDocumentVersion";
+  const operation = { search_filings: "searchFilings", list_filings: "listFilings", read_filing: "getDocumentVersion" }[name];
+  const operations = name === "read_filing" && args?.accession ? ["getFiling", operation] : [operation];
   if (envelope.isError === true) {
     const first = Array.isArray(envelope.content) ? record(envelope.content[0]) : undefined;
     const match = first?.type === "text" && typeof first.text === "string" ? /^Error (\d{3})(?: \([\w-]+\))? from (\w+):/u.exec(first.text) : null;
-    if (match?.[2] === operation) throw httpFailure(Number(match[1]));
+    if (match && operations.includes(match[2])) throw httpFailure(Number(match[1]));
     throw new Failure("refused");
   }
   if (envelope.isError !== undefined && envelope.isError !== false) throw new Failure("malformed");
   const data = record(envelope.structuredContent);
-  if (!data || !Value.Check(outputSchemas[name], data) || !Array.isArray(data.operations) || data.operations.length !== 1 || data.operations[0] !== operation) throw new Failure("malformed");
+  if (!data || !Value.Check(outputSchemas[name], data) || !Array.isArray(data.operations) ||
+      data.operations.length !== operations.length || !operations.every((step, index) => data.operations[index] === step)) throw new Failure("malformed");
   return data;
 }
