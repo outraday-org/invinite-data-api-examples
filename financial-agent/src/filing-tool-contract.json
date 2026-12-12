@@ -151,6 +151,9 @@
         "item": {
           "type": "string"
         },
+        "exhibit_type": {
+          "type": "string"
+        },
         "filed_from": {
           "type": "string"
         },
