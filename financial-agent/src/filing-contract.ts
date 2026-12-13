@@ -125,7 +125,8 @@ export function filingPayload(name: FilingName, result: unknown, args?: Dict): D
   }
   if (envelope.isError !== undefined && envelope.isError !== false) throw new Failure("malformed");
   const data = record(envelope.structuredContent);
-  if (!data || !Value.Check(outputSchemas[name], data) || !Array.isArray(data.operations) ||
-      data.operations.length !== operations.length || !operations.every((step, index) => data.operations[index] === step)) throw new Failure("malformed");
+  const returnedOperations = data?.operations;
+  if (!data || !Value.Check(outputSchemas[name], data) || !Array.isArray(returnedOperations) ||
+      returnedOperations.length !== operations.length || !operations.every((step, index) => returnedOperations[index] === step)) throw new Failure("malformed");
   return data;
 }
