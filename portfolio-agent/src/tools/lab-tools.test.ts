@@ -106,5 +106,6 @@ test('actual Lab source wiring reuses storage/request owner and fixed facade wit
     const configPath = join(root, 'synthetic-config.json'); await writeFile(configPath, JSON.stringify({ inputRoot: root }));
     const receipt = await fixedProcess({ contract: 'lab-analysis/1', command: 'capabilities' }, { executable: process.execPath, args: [join(process.env.LAB_SOURCE_ROOT, 'scripts/agent-analysis.mjs'), '--config', configPath], cwd: process.env.LAB_SOURCE_ROOT }, { signal: new AbortController().signal, deadline: Date.now() + 20000, requestBytes: 16384, maxBytes: 1048576 });
     const actual = JSON.parse(receipt.stdout); assert.equal(receipt.code, 0, actual.reason); assert.equal(actual.status, 'complete'); assert.equal(actual.templates.length, 14); assert.equal(actual.templates[0].variants.length, 2); assert.equal(receipt.cleanup, 'group_exited');
+    assert.deepEqual(labContract.checkedAgentRequest({ contract: 'lab-analysis/1', command: 'zones', pin: actual.pin, datasetId: hash, listingId: 'synthetic-listing', timeframe: '1d' }).command, 'zones');
   } finally { await rm(root, { recursive: true, force: true }); }
 });

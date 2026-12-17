@@ -57,6 +57,9 @@ async function prepareLabTools(options: LabOptions) {
     return snapshot.id;
   });
   const commands = ['analyze', 'simulate'];
+  const zonesCapability = record(capabilities.zones) ? capabilities.zones : undefined;
+  const zonesReady = zonesCapability?.status === 'local-development-ready';
+  if (zonesReady) commands.push('zones');
   let captureBinding: Omit<CaptureScope, 'verify'> | undefined;
   const captureCapability = record(capabilities.exports.capture) ? capabilities.exports.capture : undefined;
   const captureScope = options.capture;
@@ -73,8 +76,9 @@ async function prepareLabTools(options: LabOptions) {
     async call(command: string, args: unknown, signal: AbortSignal) {
       const active = AbortSignal.any([jobSignal, signal]);
       if (active.aborted) throw new RunnerRefusal('cancelled');
-      if (command === 'zones') return { status: 'zones_unavailable', reason: 'pinned-lab-consumer-and-render-receipt-unverified' };
-      if (!commands.includes(command) || !record(args) || args.listingId !== options.listingId || Object.keys(args).some(key => !['listingId', 'templateId', 'configHash', 'timeframe', 'contextBars', 'rvol', ...(command === 'capture' ? ['caseId', 'profile'] : [])].includes(key))) throw new RunnerRefusal('lab_arguments');
+      if (command === 'zones' && !zonesReady) return { status: 'zones_unavailable', reason: typeof zonesCapability?.reason === 'string' ? zonesCapability.reason : 'pinned-lab-consumer-and-render-receipt-unverified' };
+      const allowedKeys = command === 'zones' ? ['listingId', 'timeframe'] : ['listingId', 'templateId', 'configHash', 'timeframe', 'contextBars', 'rvol', ...(command === 'capture' ? ['caseId', 'profile'] : [])];
+      if (!commands.includes(command) || !record(args) || args.listingId !== options.listingId || Object.keys(args).some(key => !allowedKeys.includes(key))) throw new RunnerRefusal('lab_arguments');
       if (command === 'capture' && (!captureBinding || args.caseId !== captureBinding.caseId || args.profile !== captureBinding.profile || args.templateId !== captureBinding.templateId || args.configHash !== captureBinding.configHash || args.rvol !== captureBinding.rvol)) throw new RunnerRefusal('lab_arguments');
       if (busy) throw new RunnerRefusal('lab_busy');
       busy = true;
@@ -82,7 +86,7 @@ async function prepareLabTools(options: LabOptions) {
       if (command === 'capture') { try { await withinSignal(captureScope!.verify(active), active); } catch { throw new RunnerRefusal(active.aborted ? 'cancelled' : 'capture_scope_unavailable'); } }
       const datasetId = await withinSignal(stage(), active);
       const result = await execute({ ...args, contract: 'lab-analysis/1', command, pin: capabilities.pin, datasetId }, active);
-      if (!isDeepStrictEqual(result.pin, capabilities.pin) || !record(result.identity) || result.identity.datasetId !== datasetId || result.identity.listingId !== args.listingId || result.identity.configHash !== args.configHash) throw new RunnerRefusal('lab_identity');
+      if (!isDeepStrictEqual(result.pin, capabilities.pin) || !record(result.identity) || result.identity.datasetId !== datasetId || result.identity.listingId !== args.listingId || (command !== 'zones' && result.identity.configHash !== args.configHash)) throw new RunnerRefusal('lab_identity');
       if (command === 'capture' && (!record(result.capture) || result.capture.status !== 'complete' || !Array.isArray(result.capture.artifacts) || result.capture.artifacts.length !== 3)) throw new RunnerRefusal('lab_capture_incomplete');
       return result;
       } catch (error) { throw active.aborted ? new RunnerRefusal('cancelled') : error instanceof RunnerRefusal ? error : new RunnerRefusal('lab_unavailable'); }
