@@ -19,7 +19,7 @@ async function prepareRuntime(options: { release: string; authDir: string; cwd: 
     const dir = await privateDirectory(preparedOptions.authDir).catch(() => { throw new RunnerRefusal('auth_home_unsafe'); }); const file = await lstat(path);
     if (!file.isFile() || file.isSymbolicLink() || file.uid !== dir.uid || (file.mode & 0o777) !== 0o600 || file.nlink !== 1 || file.size > 65536 || await realpath(path) !== path) throw new RunnerRefusal('auth_home_unsafe');
     const stored: unknown = JSON.parse(await readFile(path, 'utf8'));
-    if (!record(stored) || Object.keys(stored).length !== 1 || !record(stored.openai) || stored.openai.type !== 'oauth') throw new RunnerRefusal('credential_unverified');
+    if (!record(stored) || Object.keys(stored).length !== 1 || !record(stored.google) || stored.google.type !== 'api_key' || typeof stored.google.key !== 'string' || !stored.google.key) throw new RunnerRefusal('credential_unverified');
     // Persistence is the trusted Pi supervisor's credentials-mount obligation,
     // not something inferred merely from a temporary directory's POSIX mode.
     return { directoryMode: dir.mode & 0o777, fileMode: file.mode & 0o777, persistent: true, outsideSource: true, symlink: false };
@@ -36,7 +36,7 @@ async function prepareRuntime(options: { release: string; authDir: string; cwd: 
     const selected = runtime.getModel(PI_ROUTE.provider, PI_ROUTE.model);
     if (!selected) throw new RunnerRefusal('model_unavailable');
     const configured = runtime.getProviderAuthStatus(PI_ROUTE.provider);
-    const inspection: RouteInspection = { route: PI_ROUTE, catalog: runtime.getModels(PI_ROUTE.provider).map(model => ({ provider: model.provider, id: model.id, api: model.api, input: model.input })), consent: await preparedOptions.consent(), credentials: { source: auth?.type ?? 'unknown', provider: PI_ROUTE.provider, runtimeOverride: configured.source === 'runtime' || auth?.type !== 'oauth', modelConfigKey: runtime.getRegisteredProviderIds().length > 0, environmentKeyNames: Object.keys(process.env).filter(isModelKeyName) }, authHome: home, settings: { fallbacks: [], accountRotation: false, extraCredits: false, auxiliaryRoutes: [], paidReviewer: false, unknownSettings: false } };
+    const inspection: RouteInspection = { route: PI_ROUTE, catalog: runtime.getModels(PI_ROUTE.provider).map(model => ({ provider: model.provider, id: model.id, api: model.api, input: model.input })), consent: await preparedOptions.consent(), credentials: { source: auth?.type ?? 'unknown', provider: PI_ROUTE.provider, runtimeOverride: configured.source === 'runtime' || auth?.type !== 'api_key', modelConfigKey: runtime.getRegisteredProviderIds().length > 0, environmentKeyNames: Object.keys(process.env).filter(isModelKeyName) }, authHome: home, settings: { fallbacks: [], accountRotation: false, extraCredits: false, auxiliaryRoutes: [], paidReviewer: false, unknownSettings: false } };
     // Complete effective settings are authored by makePiSession's in-memory manager,
     // modelsPath:null forbids ambient model config, no extension providers are loaded.
     assertSubscriptionRoute(inspection); return inspection;

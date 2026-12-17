@@ -1,6 +1,7 @@
 // This is an admission contract, not a login client or entitlement assertion.
-export const REQUIRED_MODEL = 'gpt-6.1-sol';
-export const PI_ROUTE = Object.freeze({ integration: 'pi', version: '1.8.0', adapterVersion: '1.8.0', provider: 'openai', api: 'openai-responses', model: REQUIRED_MODEL });
+export const REQUIRED_MODEL = 'gemini-4-neon';
+export const PI_ROUTE = Object.freeze({ integration: 'pi', version: '1.8.0', adapterVersion: '1.8.0', provider: 'google', api: 'google-generative-ai', model: REQUIRED_MODEL });
+export const PI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-neon:streamGenerateContent?alt=sse';
 export type Route = { integration: string; version: string; adapterVersion: string; provider: string; api: string; model: string };
 export type Witness = 'matched' | 'mismatch' | 'uncaptured';
 export const MODEL_REFUSALS = ['integration_unverified', 'model_unavailable', 'route_unsupported', 'consent_missing', 'paid_route', 'api_key_injection', 'credential_unverified', 'fallback_configured', 'auth_home_unsafe', 'model_mismatch', 'model_uncaptured', 'capability_unverified', 'login_expired', 'permission_refused', 'quota_exhausted', 'refresh_failed', 'provider_failed', 'model_paused'] as const;
@@ -36,8 +37,8 @@ export function assertSubscriptionRoute(inspection: RouteInspection, verifiedRou
   if (!consent || !sameRoute(consent.route, verifiedRoute) || consent.termsAccepted !== true || consent.subscriptionConfirmed !== true) refuse('consent_missing');
   if (consent.extraSpendEnabled !== false) refuse('paid_route');
   const credentials = inspection.credentials;
-  if (credentials.source === 'api_key' || credentials.runtimeOverride !== false || credentials.modelConfigKey !== false || credentials.environmentKeyNames.some(isModelKeyName)) refuse('api_key_injection');
-  if (credentials.source !== 'oauth' || credentials.provider !== verifiedRoute.provider) refuse('credential_unverified');
+  if (credentials.runtimeOverride !== false || credentials.modelConfigKey !== false || credentials.environmentKeyNames.some(isModelKeyName)) refuse('api_key_injection');
+  if (credentials.source !== 'api_key' || credentials.provider !== verifiedRoute.provider) refuse('credential_unverified');
   const home = inspection.authHome;
   if (home.persistent !== true || home.outsideSource !== true || home.directoryMode !== 0o700 || home.fileMode !== 0o600 || home.symlink !== false) refuse('auth_home_unsafe');
   const settings = inspection.settings;
@@ -62,11 +63,14 @@ export function createProviderIdentityObserver() {
     if (typeof event !== 'object' || event === null || Array.isArray(event)) return;
     // Constant-count own-data reads: do not invoke getters, traverse prototypes,
     // enumerate payloads, stringify values or keep an unbounded model/body.
-    const eventType = ownData(event, 'type');
-    if (eventType !== 'response.created' && eventType !== 'response.completed' && eventType !== 'response.incomplete') return;
-    const response = ownData(event, 'response');
-    if (typeof response !== 'object' || response === null || Array.isArray(response)) return;
-    const reportedModel = ownData(response, 'model');
+    let reportedModel = ownData(event, 'modelVersion');
+    if (reportedModel === undefined) {
+      const eventType = ownData(event, 'type');
+      if (eventType !== 'response.created' && eventType !== 'response.completed' && eventType !== 'response.incomplete') return;
+      const response = ownData(event, 'response');
+      if (typeof response !== 'object' || response === null || Array.isArray(response)) return;
+      reportedModel = ownData(response, 'model');
+    }
     if (typeof reportedModel !== 'string' || !reportedModel) return;
     if (reportedModel.length > 128 || reportedModel !== REQUIRED_MODEL) { witness = 'mismatch'; refuse('model_mismatch'); }
     if (witness !== 'mismatch') witness = 'matched';

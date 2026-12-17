@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PI_ROUTE, REQUIRED_MODEL, ModelRouteRefusal, assertSubscriptionRoute, assertLiveEvidence, invokeSubscription, servedIdentity, sanitizeModelFailure, createProviderIdentityObserver } from './model-route.ts';
 import type { RouteInspection } from './model-route.ts';
-const fixture = (): RouteInspection => ({ route: { ...PI_ROUTE }, catalog: [{ provider: PI_ROUTE.provider, id: REQUIRED_MODEL, api: PI_ROUTE.api, input: ['text', 'image'] }], consent: { route: { ...PI_ROUTE }, termsAccepted: true, subscriptionConfirmed: true, extraSpendEnabled: false }, credentials: { source: 'oauth', provider: 'openai', runtimeOverride: false, modelConfigKey: false, environmentKeyNames: [] }, authHome: { persistent: true, outsideSource: true, directoryMode: 0o700, fileMode: 0o600, symlink: false }, settings: { fallbacks: [], accountRotation: false, extraCredits: false, auxiliaryRoutes: [], paidReviewer: false, unknownSettings: false } });
+const fixture = (): RouteInspection => ({ route: { ...PI_ROUTE }, catalog: [{ provider: PI_ROUTE.provider, id: REQUIRED_MODEL, api: PI_ROUTE.api, input: ['text', 'image'] }], consent: { route: { ...PI_ROUTE }, termsAccepted: true, subscriptionConfirmed: true, extraSpendEnabled: false }, credentials: { source: 'api_key', provider: 'google', runtimeOverride: false, modelConfigKey: false, environmentKeyNames: [] }, authHome: { persistent: true, outsideSource: true, directoryMode: 0o700, fileMode: 0o600, symlink: false }, settings: { fallbacks: [], accountRotation: false, extraCredits: false, auxiliaryRoutes: [], paidReviewer: false, unknownSettings: false } });
 const throws = (work: () => unknown, code: string) => assert.throws(work, error => error instanceof ModelRouteRefusal && error.code === code && error.message === code);
 test('fixture only: exact Pi route admitted; null integration never admitted', () => { assertSubscriptionRoute(fixture()); throws(() => assertSubscriptionRoute(fixture(), null), 'integration_unverified'); });
 const cases: [string, (value: RouteInspection) => void, string][] = [
@@ -12,7 +12,7 @@ const cases: [string, (value: RouteInspection) => void, string][] = [
   ['wrong version', value => { value.route.version = 'latest'; }, 'route_unsupported'],
   ['missing consent', value => { value.consent = null; }, 'consent_missing'],
   ['paid workspace', value => { if (value.consent) value.consent.extraSpendEnabled = true; }, 'paid_route'],
-  ['stored key', value => { value.credentials.source = 'api_key'; }, 'api_key_injection'],
+  ['stored oauth mismatch', value => { value.credentials.source = 'oauth'; }, 'credential_unverified'],
   ['runtime key', value => { value.credentials.runtimeOverride = true; }, 'api_key_injection'],
   ['model config key', value => { value.credentials.modelConfigKey = true; }, 'api_key_injection'],
   ['env key', value => { value.credentials.environmentKeyNames = ['OPENAI_API_KEY']; }, 'api_key_injection'],
@@ -85,10 +85,10 @@ test('fresh inspection each invocation; no provider call on drift, no retry on f
   const evidence = { witness: 'matched', capabilities: { tools: 'passed', image: 'unchecked' }, needs: { tools: true, image: false } } as const;
   const adapter = { inspect: async () => inspection, invoke: async () => { calls += 1; return { value: 'fixture', echo: { origin: 'provider-response', model: REQUIRED_MODEL } as const }; } };
   assert.equal((await invokeSubscription(adapter, PI_ROUTE, evidence)).value, 'fixture');
-  inspection.credentials.source = 'api_key';
+  inspection.credentials.runtimeOverride = true;
   await assert.rejects(invokeSubscription(adapter, PI_ROUTE, evidence), { message: 'api_key_injection' });
   assert.equal(calls, 1);
-  inspection.credentials.source = 'oauth';
+  inspection.credentials.runtimeOverride = false;
   for (const code of ['refresh_failed', 'quota_exhausted', 'login_expired', 'permission_refused'] as const) {
     await assert.rejects(invokeSubscription({ ...adapter, invoke: async () => { calls += 1; throw new ModelRouteRefusal(code); } }, PI_ROUTE, evidence), { message: code });
   }

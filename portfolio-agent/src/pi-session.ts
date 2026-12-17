@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { createAgentSession, SettingsManager, SessionManager, type ModelRuntime } from '@earendil-works/pi-coding-agent';
 import type { ImageContent } from '@earendil-works/pi-ai';
 import { isDeepStrictEqual } from 'node:util';
-import { ModelRouteRefusal, assertSubscriptionRoute, assertLiveEvidence, createProviderIdentityObserver, PI_ROUTE, sanitizeModelFailure, type RouteInspection, type CapabilityEvidence, type Witness } from './model-route.ts';
+import { ModelRouteRefusal, assertSubscriptionRoute, assertLiveEvidence, createProviderIdentityObserver, PI_ROUTE, PI_ENDPOINT, sanitizeModelFailure, type RouteInspection, type CapabilityEvidence, type Witness } from './model-route.ts';
 import { withinSignal } from '@invinite-examples/research-data/budget';
 import { JOB_LIMITS, restrictedResources, type domainTools, type loadMethodology } from './native-extension.ts';
 import { requireIsolation, RunnerRefusal, type Isolation } from './tools/process-supervisor.ts';
@@ -12,7 +12,7 @@ export function subscriptionFetch(parent: AbortSignal, failed: (error: Error) =>
   return async (input, init) => {
     try {
       const url = new URL(input instanceof Request ? input.url : input);
-      if (url.href !== 'https://api.openai.com/v1/responses') throw new ModelRouteRefusal('route_unsupported');
+      if (url.href !== PI_ENDPOINT) throw new ModelRouteRefusal('route_unsupported');
       const signal = AbortSignal.any([parent, ...(init?.signal ? [init.signal] : [])]);
       const response = await withinSignal(fetcher(input, { ...init, signal, redirect: 'error' }), signal);
       if (!response.ok) {
@@ -72,7 +72,7 @@ export async function makePiSession(host: PiHost, domain: ReturnType<typeof doma
         for (const removed of message.toolsRemoved ?? []) declaredTools.delete(removed.name);
       }
       if (!isDeepStrictEqual([...declaredTools].sort(), [...domain.names].sort())) throw new RunnerRefusal('tool_roster');
-      if (selected.provider !== PI_ROUTE.provider || selected.id !== PI_ROUTE.model || selected.api !== PI_ROUTE.api || !isDeepStrictEqual(session.getActiveToolNames().sort(), [...domain.names].sort()) || !isDeepStrictEqual(settingsManager.getSettings(), SESSION_SETTINGS) || host.runtime.getRegisteredProviderIds().length || (await host.runtime.checkAuth(PI_ROUTE.provider, { signal }))?.type !== 'oauth') throw new RunnerRefusal('runtime_drift');
+      if (selected.provider !== PI_ROUTE.provider || selected.id !== PI_ROUTE.model || selected.api !== PI_ROUTE.api || !isDeepStrictEqual(session.getActiveToolNames().sort(), [...domain.names].sort()) || !isDeepStrictEqual(settingsManager.getSettings(), SESSION_SETTINGS) || host.runtime.getRegisteredProviderIds().length || (await host.runtime.checkAuth(PI_ROUTE.provider, { signal }))?.type !== 'api_key') throw new RunnerRefusal('runtime_drift');
       const actualImages = context.messages.flatMap(message => Array.isArray(message.content) ? message.content.flatMap(part => part.type === 'image' ? [createHash('sha256').update(Buffer.from(part.data, 'base64')).digest('hex')] : []) : []);
       if (!isDeepStrictEqual(actualImages, expectedImages)) throw new RunnerRefusal('image_delivery_mismatch');
       deliveredImages = actualImages;

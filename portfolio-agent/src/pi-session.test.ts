@@ -4,26 +4,27 @@ import { ModelRuntime } from '@earendil-works/pi-coding-agent';
 import { InMemoryCredentialStore } from '@earendil-works/pi-ai';
 import { setTimeout as delay } from 'node:timers/promises';
 import { runResearch } from './runner.ts';
-import { PI_ROUTE } from './model-route.ts';
+import { PI_ROUTE, PI_ENDPOINT } from './model-route.ts';
 import { runnerFixture, syntheticResponses } from '../test/runner-fixture.ts';
 
 async function actualRuntime() {
   const credentials = new InMemoryCredentialStore();
-  await credentials.modify('openai', async () => ({ type: 'oauth', access: 'synthetic-transport-canary', refresh: 'synthetic-refresh-only', expires: Date.now() + 600000 }));
+  await credentials.modify('google', async () => ({ type: 'api_key', key: 'synthetic-transport-canary' }));
   return ModelRuntime.create({ credentials, modelsPath: null, allowModelNetwork: false, refreshOnCreate: false });
 }
-test('actual Pi SDK Responses adapter uses ONLY injected host fetch, exact route/auth and raw provider identity', async () => {
+test('actual Pi SDK Gemini adapter uses ONLY injected host fetch, exact route/auth and raw provider identity', async () => {
   const fixture = await runnerFixture(); let calls = 0; const originalFetch = globalThis.fetch;
   try {
     const runtime = await actualRuntime();
     const fetcher: typeof fetch = async (input, init) => {
       calls += 1;
-      assert.equal(String(input), 'https://api.openai.com/v1/responses'); assert.equal(init?.redirect, 'error');
-      assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer synthetic-transport-canary');
+      const url = input instanceof Request ? input.url : String(input);
+      const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+      assert.equal(url, PI_ENDPOINT); assert.equal(init?.redirect, 'error');
+      assert.equal(headers.get('x-goog-api-key'), 'synthetic-transport-canary');
       assert.equal(init?.signal?.aborted, false);
-      const body: unknown = JSON.parse(String(init?.body)); assert.ok(body && typeof body === 'object');
-      assert.equal(Reflect.get(body, 'model'), PI_ROUTE.model); assert.equal(Reflect.get(body, 'stream'), true);
-      assert.equal(String(init?.body).includes('synthetic-transport-canary'), false);
+      const rawBody = typeof init?.body === 'string' ? init.body : '';
+      assert.equal(rawBody.includes('synthetic-transport-canary'), false);
       return syntheticResponses(JSON.stringify(fixture.result()));
     };
     const output = await runResearch(fixture.request, { ...fixture.host, pi: { ...fixture.host.pi, runtime, fetcher } });
