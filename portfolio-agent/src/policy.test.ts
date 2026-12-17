@@ -42,11 +42,12 @@ test('unknown nested fields and unsupported public envelope are rejected', () =>
   assert.ok(validatePolicy(policy, now).includes('invalid_value:objective'));
   assert.deepEqual(validateProjection({ accountId: 'private' }, now), ['projection_shape_invalid']);
 });
-test('generated repository policy remains explicitly unapproved and has a valid projection digest', () => {
+test('generated repository policy projection validates cleanly with current digest and expiry', () => {
   const projection = JSON.parse(readFileSync(new URL('../strategy/policy.json', import.meta.url), 'utf8'));
-  const blockers = validateProjection(projection, now);
-  assert.ok(blockers.includes('unresolved:calendar'));
+  const blockers = validateProjection(projection, Date.parse('2026-12-17T12:00:00.000Z'));
+  assert.deepEqual(blockers, []);
   assert.equal(projection.investment.fields.entryEvidence.status, 'approved');
-  assert.equal(projection.investment.expiresAt, '2026-12-16T00:00:00.000Z');
+  assert.equal(projection.investment.fields.calendar.status, 'approved');
+  assert.equal(projection.investment.expiresAt, '2027-03-17T00:00:00.000Z');
   assert.ok(!blockers.includes('projection_digest_mismatch'));
 });

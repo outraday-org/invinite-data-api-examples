@@ -1,23 +1,39 @@
 {
   "schemaVersion": 1,
-  "privateRevision": "cfacc395c45a7728acccb44e78d4362ce278242937eec74407004ed40afb0ec2",
+  "privateRevision": "79adf96f1b80bac3d97f89d458499b4cbcfa38d25a0892c4eebe7d333405c750",
   "investment": {
     "schemaVersion": 1,
-    "version": "delegated-lifecycle-2026-12-16",
-    "effectiveAt": "2026-12-15T00:00:00.000Z",
-    "expiresAt": "2026-12-16T00:00:00.000Z",
+    "version": "owner-approved-2026-12-17",
+    "effectiveAt": "2026-12-17T00:00:00.000Z",
+    "expiresAt": "2027-03-17T00:00:00.000Z",
     "fields": {
       "objective": {
-        "status": "unresolved",
-        "reason": "Owner decision pending; activation blocked."
+        "status": "approved",
+        "value": {
+          "mode": "prospective-paper",
+          "noReturnGuarantee": true,
+          "purpose": "Prospective long-only paper portfolio demonstrating disciplined public equity research with Invinite Web and Data; educational research log only, no benchmark."
+        }
       },
       "startingState": {
-        "status": "unresolved",
-        "reason": "Owner decision pending; activation blocked."
+        "status": "approved",
+        "value": {
+          "capital": 10000,
+          "currency": "USD",
+          "existingHoldings": "Google Sheet Portfolio 10k is operational authority",
+          "startConvention": "Prospective launch upon explicit lane activation; no retroactive fills"
+        }
       },
       "universe": {
-        "status": "unresolved",
-        "reason": "Owner decision pending; activation blocked."
+        "status": "approved",
+        "value": {
+          "exclusions": "No OTC/penny stocks, leveraged/inverse ETFs, SPACs, or derivatives",
+          "listings": [
+            "XNYS common stock",
+            "XNAS common stock"
+          ],
+          "shareClassRule": "Exact listing identity; market cap >= 1B USD and price >= 5 USD"
+        }
       },
       "entryEvidence": {
         "status": "approved",
@@ -77,8 +93,15 @@
         }
       },
       "calendar": {
-        "status": "unresolved",
-        "reason": "Owner decision pending; activation blocked."
+        "status": "approved",
+        "value": {
+          "earlyCloses": "Use actual early-close session end",
+          "exchange": "XNYS",
+          "holidays": "Skip exchange holidays",
+          "missingCalendar": "block",
+          "source": "Authoritative NYSE/NASDAQ regular trading calendar",
+          "timezone": "America/New_York"
+        }
       },
       "corporateActions": {
         "status": "approved",
@@ -118,10 +141,15 @@
         }
       },
       "launch": {
-        "status": "unresolved",
-        "reason": "Owner decision pending; activation blocked."
+        "status": "approved",
+        "value": {
+          "attribution": "Per verified data provider licences",
+          "corrections": "Append dated correction history; never overwrite",
+          "disclosures": "Paper research portfolio only; not financial advice",
+          "scope": "Prospective paper portfolio upon explicit lane activation"
+        }
       }
     }
   },
-  "digest": "6d2df84749b2a0a935abfaee61cc285c7c00d5145658dbe8338af0bd3dc6a35f"
+  "digest": "e390d799f5b7aa8ad9cba70d4da7a0fe62250a717b975f58e75ccab5aae72e72"
 }
