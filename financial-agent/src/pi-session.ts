@@ -6,8 +6,8 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { InMemoryCredentialStore } from "@earendil-works/pi-ai";
 import Type from "typebox";
-import { Failure, filingArgs, httpFailure, isFilingName, readSchema, safeFailure, searchSchema, type FilingName, type FilingTransport } from "./filing-contract.ts";
-import { ResearchEvidence } from "./filing-research.ts";
+import { Failure, filingArgs, httpFailure, isFilingName, readSchema, safeFailure, searchSchema, type FilingName, type FilingTransport } from "@invinite-examples/research-data/filing-contract";
+import { ResearchEvidence } from "@invinite-examples/research-data/filing-research";
 
 export const MODEL = "claude-opus-5-5";
 const skillName = "filing-research";

@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "privateRevision": "801ef456a1529c2e6aa02f387c88e583e55bdf4869ec0f1beb5012da6e6a15f4",
+  "investment": {
+    "schemaVersion": 1,
+    "version": "owner-approved-2026-12-17",
+    "effectiveAt": "2026-12-17T00:00:00.000Z",
+    "expiresAt": "2027-03-17T00:00:00.000Z",
+    "fields": {
+      "objective": {
+        "status": "approved",
+        "value": {
+          "mode": "prospective-paper",
+          "noReturnGuarantee": true,
+          "purpose": "Prospective long-only paper portfolio demonstrating disciplined public equity research with Invinite Web and Data; educational research log only, no benchmark."
+        }
+      },
+      "startingState": {
+        "status": "approved",
+        "value": {
+          "capital": 10000,
+          "currency": "USD",
+          "existingHoldings": "Google Sheet Portfolio 10k is operational authority",
+          "startConvention": "Prospective launch upon explicit lane activation; no retroactive fills"
+        }
+      },
+      "universe": {
+        "status": "approved",
+        "value": {
+          "exclusions": "No OTC/penny stocks, leveraged/inverse ETFs, SPACs, or derivatives",
+          "listings": [
+            "XNYS common stock",
+            "XNAS common stock"
+          ],
+          "shareClassRule": "Exact listing identity; market cap >= 1B USD and price >= 5 USD"
+        }
+      },
+      "entryEvidence": {
+        "status": "approved",
+        "value": "Delegated research mechanics, not signed trade authority: quality/valuation case with dated exact-vintage sources, bear/base/bull valuation ranges and assumptions, margin-of-safety/upside-risk conditions, company-specific thesis invalidation and listing-specific named price-risk method before any proposed buy/add. Chart stabilization and actual optional verified Lab/SR references inform timing; a falling price/support touch is not an automatic buy or guaranteed bottom. Missing/stale case plan requires research review. Working horizon 12–36 months, reviewed weekly and on material events, valuation targets or risk-line crossings; no forced calendar liquidation. Every original/reply/news and trade/watch delta still requires its own genuine exact current owner bundle."
+      },
+      "invalidation": {
+        "status": "approved",
+        "value": "Delegated: thesis break is company-specific sourced failure of business/valuation assumptions; price break is a separate listing-specific risk trigger requiring mandatory reassessment/recommendation, not proof of business failure. No universal percentage stop, invented numeric risk level or automatic/broker stop order. Each case carries sourced risk line or explicit named-condition method, current context, next review and why. Missing or expired plan cannot support a proposed entry."
+      },
+      "exits": {
+        "status": "approved",
+        "value": "Delegated: review exit/reduction when sourced fundamental thesis breaks, a valuation-derived target is reached, forward reward/risk deteriorates, or a demonstrably superior case/cash need is consistent with existing approved portfolio risk rules. Working quality/valuation horizon 12–36 months is not a liquidation deadline. Partial/full actions are new recommendations with reasons, not automatic profit-taking or stop executions. Conditional scenario approval never authorizes unknown future copy/prices/fills: intent, new priced copy approval, complete primary publication, sole Sheet executor."
+      },
+      "additions": {
+        "status": "approved",
+        "value": "Delegated: additions need fresh evidence that the quality/valuation thesis and company-specific stabilization/entry conditions still hold, current sourced risk/target scenarios and existing sizing/cash/exposure limits. No averaging down from price alone; no automatic response to support or an earnings scenario. A new exact owner-approved priced-copy bundle and complete primary publication precede any sole-executor Sheet change."
+      },
+      "partialReductions": {
+        "status": "approved",
+        "value": "Delegated: partial reduction is an explicitly reasoned recommendation when sourced valuation conditions are met or reward/risk/exposure merits reassessment under existing risk rules. Targets come from sourced bear/base/bull assumptions and valuation ranges, never a promised return or universal percentage. Every reduction/exit needs current factual copy and genuine individual approval/publication before bookkeeping; no automated sell or broker order."
+      },
+      "risk": {
+        "status": "approved",
+        "value": {
+          "leverage": "none",
+          "maxGrossExposure": 1,
+          "maxPositionFraction": 0.1,
+          "maxPositions": 10,
+          "maxSectorFraction": 1,
+          "minCashFraction": 0,
+          "shorting": false
+        }
+      },
+      "friction": {
+        "status": "approved",
+        "value": {
+          "feePerTradeUsd": 1,
+          "rationale": "Owner confirmed fixed USD1 per paper trade; zero slippage is an explicit hypothetical assumption selected by overnight recommended-default delegation, not measured executable liquidity.",
+          "slippageBps": 0
+        }
+      },
+      "lots": {
+        "status": "approved",
+        "value": {
+          "fractional": false,
+          "minimumShares": 1,
+          "rounding": "floor"
+        }
+      },
+      "price": {
+        "status": "approved",
+        "value": {
+          "availabilityRule": "Verified exact-listing as-traded regular-open evidence observed within 300 seconds of open; pending or unsupported otherwise. Never prior-session Massive, last trade or adjusted price.",
+          "maxAgeSeconds": 300,
+          "reference": "Next regular open after decision",
+          "session": "regular"
+        }
+      },
+      "calendar": {
+        "status": "approved",
+        "value": {
+          "earlyCloses": "Use actual early-close session end",
+          "exchange": "XNYS",
+          "holidays": "Skip exchange holidays",
+          "missingCalendar": "block",
+          "source": "Authoritative NYSE/NASDAQ regular trading calendar",
+          "timezone": "America/New_York"
+        }
+      },
+      "corporateActions": {
+        "status": "approved",
+        "value": {
+          "delistings": "Block affected totals and request explicit later correction bundle",
+          "dividends": "Reconcile Sheet-observed USD cash on proven pay date and sourced entitlement only; unknown blocks",
+          "missingData": "Block affected proposals and totals; no guessed action coverage",
+          "splits": "Reconcile sourced event identity/effective date and Sheet-observed before/after quantity with preserved total principal basis; never auto-convert",
+          "symbolChanges": "Stable listing identity with sourced before/after symbol, no share-class substitution"
+        }
+      },
+      "performance": {
+        "status": "approved",
+        "value": {
+          "basis": "Prospective paper, Sheet-authoritative endpoints; as-traded marks and total principal cost basis",
+          "benchmark": "None; suppress relative performance claims",
+          "cashFlows": "Mapped cumulative external flows, fees, proven cash dividends and gross realized PnL; no percentage when external flows intervene",
+          "comparisonWindow": "Exact mapped endpoint times; compare formulas without overwriting; incomplete marks/actions or pending bookkeeping suppress claims",
+          "returnMethod": "Endpoint simple cash-flow-adjusted PnL; percentage only with zero intervening external flows, never TWR or IRR"
+        }
+      },
+      "pointInTime": {
+        "status": "approved",
+        "value": {
+          "availability": "Delegated: exact source-vintage first customer availableAt is independently evidenced and nullable; unknown/post-cutoff availability cannot advance canonical thesis. Publication, retrieval, observation and local receipt never substitute for availability.",
+          "fiscalPeriods": "Use actual sourced company fiscal periods and comparable unit/currency/metric bases; consensus requires its own named dated vintage. Missing metrics/calendar/consensus remain named missing, never a claimed beat or reconstructed point-in-time fact.",
+          "revisions": "Append new dated source/thesis/review revisions, preserve original pre-earnings expectations/scenarios and comparisons; stable occurrence/commit IDs dedupe replay. No retrofitted pre-report plan or invented head advance."
+        }
+      },
+      "watches": {
+        "status": "approved",
+        "value": {
+          "cold": "Delegated: dated quality/valuation candidate with explicit evidence gaps, countercase and what would promote/reject/keep it; internal candidates are not live membership.",
+          "hot": "Delegated: current complete sourced case/scenario/risk plan and named stabilization/entry conditions; no automatic promotion, purchase or guaranteed bottom.",
+          "materialUpdate": "Weekly and material-event/valuation/risk-line review. For every actual held/live-watch listing, use authoritative covered earnings/trading calendars for default third preceding trading-session pre-review (within1–3); post-review only after actual report publication and exact-vintage availability. Watch checklist: company KPIs, revenue/EPS quality, margins, FCF/capex, debt, guidance, expectations/consensus vintage/valuation, countercase and chart stabilization. Held cases predefine sourced bear/base/bull observable conditions and hold/reassess/add/reduce/exit recommendations under existing risk rules. Preserve prior plans and append actual/guidance comparison with last review/next review/why; unknown coverage defers by name.",
+          "transitions": "Only actual mapped Sheet cold/hot/held rows count as members. A reasoned exact individual owner-approved post/change bundle plus complete primary publication precedes sole-executor transitions. Missing case plans require research review, never autonomous effects."
+        }
+      },
+      "launch": {
+        "status": "approved",
+        "value": {
+          "attribution": "Per verified data provider licences",
+          "corrections": "Append dated correction history; never overwrite",
+          "disclosures": "Paper research portfolio only; not financial advice",
+          "scope": "Prospective paper portfolio upon explicit lane activation"
+        }
+      }
+    }
+  },
+  "digest": "4e9038407798a3470cf0158ab838919ba485b7c2829d6105e0cbac84f4b6ceb4"
+}

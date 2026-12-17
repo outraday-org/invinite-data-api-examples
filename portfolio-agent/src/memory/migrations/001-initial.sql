@@ -1,0 +1,12 @@
+CREATE TABLE events(seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT NOT NULL UNIQUE,entity TEXT NOT NULL,known_at TEXT NOT NULL,recorded_at TEXT NOT NULL,decision_at TEXT NOT NULL,data TEXT NOT NULL);
+CREATE INDEX events_entity_seq ON events(entity,seq);
+CREATE INDEX events_entity_kind_seq ON events(entity,json_extract(data,'$.kind'),seq);
+CREATE INDEX events_entity_known_seq ON events(entity,known_at,seq);
+CREATE TABLE candidates(id TEXT PRIMARY KEY,data TEXT NOT NULL);
+CREATE TRIGGER candidates_no_update BEFORE UPDATE ON candidates BEGIN SELECT RAISE(ABORT,'research_append_only'); END;
+CREATE TRIGGER candidates_no_delete BEFORE DELETE ON candidates BEGIN SELECT RAISE(ABORT,'research_append_only'); END;
+CREATE TABLE heads(entity TEXT PRIMARY KEY,version TEXT NOT NULL REFERENCES events(id));
+CREATE TABLE listings(id TEXT PRIMARY KEY,entity TEXT NOT NULL,mapping TEXT NOT NULL);
+CREATE TABLE payloads(source TEXT PRIMARY KEY REFERENCES events(id),body TEXT,expires TEXT NOT NULL,grant_ref TEXT NOT NULL,tombstone INTEGER NOT NULL);
+CREATE TRIGGER events_no_update BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT,'research_append_only'); END;
+CREATE TRIGGER events_no_delete BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT,'research_append_only'); END;

@@ -77,8 +77,8 @@ export class ResearchEvidence {
         if (typeof hit.version_id !== "string" || hit.version_id.length !== 36 || cite?.version_id !== hit.version_id) return [];
         const spans = Array.isArray(hit.document_spans) ? hit.document_spans : [];
         const blocks = spans.flatMap(span => {
-          const blocks = record(span)?.blocks;
-          return Array.isArray(blocks) ? blocks : [];
+          const spanBlocks = record(span)?.blocks;
+          return Array.isArray(spanBlocks) ? spanBlocks : [];
         }).map(block => record(block)?.block_id).filter(id => typeof id === "string" && blockId.test(id));
         return [{ version_id: hit.version_id, accession: str(cite.accession)?.slice(0, 20), form: str(hit.form)?.slice(0, 20),
           filed: str(hit.filing_date)?.slice(0, 30), blocks: [...new Set(blocks)].slice(0, 20), excerpt: str(hit.text)?.slice(0, 800) }];
@@ -117,7 +117,8 @@ export class ResearchEvidence {
     if (!blocks.length || expected?.size) throw new Failure("partial");
     if (JSON.stringify(blocks).length > maxEvidenceChars) throw new Failure("size");
     const data = blocks.map(entry => {
-      const id = `S${++this.#id}`;
+      this.#id += 1;
+      const id = `S${this.#id}`;
       this.#sources.set(id, entry);
       return { id, block: entry.block, passage: entry.passage, form: str(source?.form)?.slice(0, 20), accession: version.accession };
     });

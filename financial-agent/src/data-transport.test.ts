@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { connectData, verifyCatalog } from "./data-transport.ts";
-import contract from "./filing-tool-contract.json" with { type: "json" };
+import { connectFilingData, verifyCatalog } from "@invinite-examples/research-data/transport";
+import contract from "@invinite-examples/research-data/filing-tool-contract" with { type: "json" };
 import { readArgs, readResult, searchArgs, searchResult } from "./test-fixtures.ts";
 
 function server({ pages = [{ tools: contract }] as { tools: typeof contract; nextCursor?: string }[], status = 200,
@@ -49,7 +49,7 @@ test("catalog verifies both schemas, rejects duplicates, and ignores unrelated t
 
 test("real Streamable HTTP client discovers both pages and only dispatches valid approved tools", async () => {
   const { requests, fetcher } = server({ pages: [{ tools: [contract[0]], nextCursor: "second" }, { tools: contract.slice(1) }] });
-  const data = await connectData("offline-data", signal(), fetcher);
+  const data = await connectFilingData("offline-data", signal(), fetcher);
   try {
     await assert.rejects(data.call("write_trade" as never, {}, signal()), { code: "refused" });
     for (const invalid of [{ q: " " }, { q: "ab", limit: 50 }, { q: "ab", cursor: "any" }, { q: "x".repeat(257) },
@@ -71,19 +71,19 @@ test("real Streamable HTTP client discovers both pages and only dispatches valid
 
 test("discovery refuses cursor loops, redirects and incompatible protocol versions", async () => {
   const cycle = server({ pages: [{ tools: [], nextCursor: "repeat" }, { tools: [], nextCursor: "repeat" }] });
-  await assert.rejects(connectData("offline-data", signal(), cycle.fetcher), { code: "schema" });
+  await assert.rejects(connectFilingData("offline-data", signal(), cycle.fetcher), { code: "schema" });
   const redirect = server({ redirect: true });
-  await assert.rejects(connectData("offline-data", signal(), redirect.fetcher), { code: "transport" });
+  await assert.rejects(connectFilingData("offline-data", signal(), redirect.fetcher), { code: "transport" });
   assert.equal(redirect.requests.length, 1);
   const incompatible = server({ protocol: "1900-01-01" });
-  await assert.rejects(connectData("offline-data", signal(), incompatible.fetcher), { code: "transport" });
+  await assert.rejects(connectFilingData("offline-data", signal(), incompatible.fetcher), { code: "transport" });
   assert.deepEqual(incompatible.requests.map(request => request.method), ["initialize"]);
 });
 
 test("safe failures distinguish HTTP status, tool refusal, malformed result and oversized body", async () => {
   for (const [status, code] of [[401, "credentials"], [402, "limit"], [403, "denied"], [429, "limit"], [504, "timeout"]] as const) {
     const { fetcher, requests } = server({ status });
-    const data = await connectData("offline-data", signal(), fetcher);
+    const data = await connectFilingData("offline-data", signal(), fetcher);
     try {
       await assert.rejects(data.call("search_filings", searchArgs, signal()), { code });
       assert.equal(requests.filter(request => request.method === "tools/call").length, 1);
@@ -94,7 +94,7 @@ test("safe failures distinguish HTTP status, tool refusal, malformed result and 
     [{ result: { content: [], structuredContent: { operations: ["searchFilings"], data: "bad", next: "" } } }, "malformed"],
     [{ raw: () => new Response("x".repeat(513 * 1024), { headers: { "content-type": "application/json" } }) }, "size"],
   ] as const) {
-    const data = await connectData("offline-data", signal(), server(options).fetcher);
+    const data = await connectFilingData("offline-data", signal(), server(options).fetcher);
     try { await assert.rejects(data.call("search_filings", searchArgs, signal()), { code }); }
     finally { await data.close(); }
   }
@@ -109,7 +109,7 @@ test("a tool-level quota, rate or delivery refusal never triggers another billab
     const { fetcher, requests } = server({
       result: { isError: true, content: [{ type: "text", text: `Error ${status} (${reason}) from searchFilings: upstream detail` }] },
     });
-    const data = await connectData("offline-data", signal(), fetcher);
+    const data = await connectFilingData("offline-data", signal(), fetcher);
     try {
       await assert.rejects(data.call("search_filings", searchArgs, signal()), { code });
       assert.equal(requests.filter(request => request.method === "tools/call").length, 1);
@@ -120,14 +120,14 @@ test("a tool-level quota, rate or delivery refusal never triggers another billab
 test("cancellation reaches discovery and in-flight requests at fetch", async () => {
   const discovery = server({ stall: "tools/list" });
   const run = new AbortController();
-  const pending = assert.rejects(connectData("offline-data", run.signal, discovery.fetcher), { code: "cancelled" });
+  const pending = assert.rejects(connectFilingData("offline-data", run.signal, discovery.fetcher), { code: "cancelled" });
   const discoverySignal = await discovery.started;
   run.abort();
   assert.equal(discoverySignal.aborted, true);
   await pending;
 
   const { fetcher, started } = server({ stall: "tools/call" });
-  const data = await connectData("offline-data", signal(), fetcher);
+  const data = await connectFilingData("offline-data", signal(), fetcher);
   const call = new AbortController();
   try {
     const rejected = assert.rejects(data.call("search_filings", searchArgs, call.signal), { code: "timeout" });

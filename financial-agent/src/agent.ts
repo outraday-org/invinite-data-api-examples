@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { parseEnv } from "node:util";
-import { connectData } from "./data-transport.ts";
-import { safeFailure } from "./filing-contract.ts";
+import { connectFilingData } from "@invinite-examples/research-data/transport";
+import { safeFailure } from "@invinite-examples/research-data/filing-contract";
 import { makeSession, maxQuestionChars } from "./pi-session.ts";
 
 const dataVar = "INVINITE_DATA_API_KEY";
@@ -18,13 +18,13 @@ export function readConfig(env: NodeJS.ProcessEnv, file: NodeJS.ProcessEnv = {})
     : { config: { data, model } };
 }
 
-export async function runAgent({ input, output, error, config, interrupt, connect = connectData, createSession = makeSession }: {
+export async function runAgent({ input, output, error, config, interrupt, connect = connectFilingData, createSession = makeSession }: {
   input: NodeJS.ReadableStream;
   output: NodeJS.WritableStream & { isTTY?: boolean };
   error: NodeJS.WritableStream;
   config: Config;
   interrupt: AbortController;
-  connect?: typeof connectData;
+  connect?: typeof connectFilingData;
   createSession?: typeof makeSession;
 }) {
   const signal = interrupt.signal;
@@ -39,7 +39,7 @@ export async function runAgent({ input, output, error, config, interrupt, connec
     }
     target.write(`${text}\n`);
   };
-  let data: Awaited<ReturnType<typeof connectData>> | undefined;
+  let data: Awaited<ReturnType<typeof connectFilingData>> | undefined;
   let session: Awaited<ReturnType<typeof makeSession>> | undefined;
   const prompt = () => { if (output.isTTY) lines.prompt(); };
   try {
