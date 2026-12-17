@@ -7,14 +7,14 @@ import { runnerFixture, hash, isolation, inspection } from '../test/runner-fixtu
 import { PI_ENDPOINT } from './model-route.ts';
 import { subscriptionFetch } from './pi-session.ts';
 
-test('actual installed runtime freshly inspects ONLY isolated Gemini api_key file; runtime/wrong-provider injection refused', async () => {
+test('actual installed runtime freshly inspects ONLY isolated Anthropic api_key file; runtime/wrong-provider injection refused', async () => {
   const fixture = await runnerFixture();
   try {
     const authDir = join(fixture.root, 'auth'); const agentDir = join(fixture.root, 'workspace'); await mkdir(authDir, { mode: 0o700 }); await mkdir(agentDir, { mode: 0o700 });
-    const file = join(authDir, 'auth.json'); await writeFile(file, JSON.stringify({ google: { type: 'api_key', key: 'synthetic-gemini-only' } }), { mode: 0o600 });
+    const file = join(authDir, 'auth.json'); await writeFile(file, JSON.stringify({ anthropic: { type: 'api_key', key: 'synthetic-anthropic-only' } }), { mode: 0o600 });
     const prepared = await subscriptionRuntime({ release: hash, authDir, cwd: agentDir, agentDir, supervisor: isolation, signal: fixture.host.signal, consent: async () => inspection().consent, capabilities: fixture.host.pi.capabilities, identityWitness: 'matched' });
     assert.equal((await prepared.inspect()).credentials.source, 'api_key');
-    await prepared.runtime.setRuntimeApiKey('google', 'synthetic-key-only'); await assert.rejects(prepared.inspect(), /api_key_injection/); await prepared.runtime.removeRuntimeApiKey('google');
+    await prepared.runtime.setRuntimeApiKey('anthropic', 'synthetic-key-only'); await assert.rejects(prepared.inspect(), /api_key_injection/); await prepared.runtime.removeRuntimeApiKey('anthropic');
     await writeFile(file, JSON.stringify({ openai: { type: 'oauth', access: 'synthetic-only', refresh: 'synthetic-only', expires: Date.now() + 600000 } })); await assert.rejects(prepared.inspect(), /credential_unverified/);
     await chmod(file, 0o644); await assert.rejects(prepared.inspect(), /auth_home_unsafe/);
   } finally { await fixture.cleanup(); }

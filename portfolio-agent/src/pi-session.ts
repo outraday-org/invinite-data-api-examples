@@ -12,7 +12,7 @@ export function subscriptionFetch(parent: AbortSignal, failed: (error: Error) =>
   return async (input, init) => {
     try {
       const url = new URL(input instanceof Request ? input.url : input);
-      if (url.href !== PI_ENDPOINT) throw new ModelRouteRefusal('route_unsupported');
+      if (url.origin + url.pathname !== PI_ENDPOINT || (url.search !== '' && url.search !== '?beta=true')) throw new ModelRouteRefusal('route_unsupported');
       const signal = AbortSignal.any([parent, ...(init?.signal ? [init.signal] : [])]);
       const response = await withinSignal(fetcher(input, { ...init, signal, redirect: 'error' }), signal);
       if (!response.ok) {

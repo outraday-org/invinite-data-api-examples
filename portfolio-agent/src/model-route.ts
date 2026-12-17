@@ -1,7 +1,7 @@
 // This is an admission contract, not a login client or entitlement assertion.
-export const REQUIRED_MODEL = 'gemini-4-neon';
-export const PI_ROUTE = Object.freeze({ integration: 'pi', version: '1.8.0', adapterVersion: '1.8.0', provider: 'google', api: 'google-generative-ai', model: REQUIRED_MODEL });
-export const PI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-neon:streamGenerateContent?alt=sse';
+export const REQUIRED_MODEL = 'claude-sonnet-5-5';
+export const PI_ROUTE = Object.freeze({ integration: 'pi', version: '1.8.0', adapterVersion: '1.8.0', provider: 'anthropic', api: 'anthropic-messages', model: REQUIRED_MODEL });
+export const PI_ENDPOINT = 'https://api.anthropic.com/v1/messages';
 export type Route = { integration: string; version: string; adapterVersion: string; provider: string; api: string; model: string };
 export type Witness = 'matched' | 'mismatch' | 'uncaptured';
 export const MODEL_REFUSALS = ['integration_unverified', 'model_unavailable', 'route_unsupported', 'consent_missing', 'paid_route', 'api_key_injection', 'credential_unverified', 'fallback_configured', 'auth_home_unsafe', 'model_mismatch', 'model_uncaptured', 'capability_unverified', 'login_expired', 'permission_refused', 'quota_exhausted', 'refresh_failed', 'provider_failed', 'model_paused'] as const;
@@ -66,10 +66,15 @@ export function createProviderIdentityObserver() {
     let reportedModel = ownData(event, 'modelVersion');
     if (reportedModel === undefined) {
       const eventType = ownData(event, 'type');
-      if (eventType !== 'response.created' && eventType !== 'response.completed' && eventType !== 'response.incomplete') return;
-      const response = ownData(event, 'response');
-      if (typeof response !== 'object' || response === null || Array.isArray(response)) return;
-      reportedModel = ownData(response, 'model');
+      if (eventType === 'message_start') {
+        const message = ownData(event, 'message');
+        if (typeof message === 'object' && message !== null && !Array.isArray(message)) reportedModel = ownData(message, 'model');
+      } else if (eventType === 'response.created' || eventType === 'response.completed' || eventType === 'response.incomplete') {
+        const response = ownData(event, 'response');
+        if (typeof response === 'object' && response !== null && !Array.isArray(response)) reportedModel = ownData(response, 'model');
+      } else {
+        return;
+      }
     }
     if (typeof reportedModel !== 'string' || !reportedModel) return;
     if (reportedModel.length > 128 || reportedModel !== REQUIRED_MODEL) { witness = 'mismatch'; refuse('model_mismatch'); }

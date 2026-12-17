@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PI_ROUTE, REQUIRED_MODEL, ModelRouteRefusal, assertSubscriptionRoute, assertLiveEvidence, invokeSubscription, servedIdentity, sanitizeModelFailure, createProviderIdentityObserver } from './model-route.ts';
 import type { RouteInspection } from './model-route.ts';
-const fixture = (): RouteInspection => ({ route: { ...PI_ROUTE }, catalog: [{ provider: PI_ROUTE.provider, id: REQUIRED_MODEL, api: PI_ROUTE.api, input: ['text', 'image'] }], consent: { route: { ...PI_ROUTE }, termsAccepted: true, subscriptionConfirmed: true, extraSpendEnabled: false }, credentials: { source: 'api_key', provider: 'google', runtimeOverride: false, modelConfigKey: false, environmentKeyNames: [] }, authHome: { persistent: true, outsideSource: true, directoryMode: 0o700, fileMode: 0o600, symlink: false }, settings: { fallbacks: [], accountRotation: false, extraCredits: false, auxiliaryRoutes: [], paidReviewer: false, unknownSettings: false } });
+const fixture = (): RouteInspection => ({ route: { ...PI_ROUTE }, catalog: [{ provider: PI_ROUTE.provider, id: REQUIRED_MODEL, api: PI_ROUTE.api, input: ['text', 'image'] }], consent: { route: { ...PI_ROUTE }, termsAccepted: true, subscriptionConfirmed: true, extraSpendEnabled: false }, credentials: { source: 'api_key', provider: 'anthropic', runtimeOverride: false, modelConfigKey: false, environmentKeyNames: [] }, authHome: { persistent: true, outsideSource: true, directoryMode: 0o700, fileMode: 0o600, symlink: false }, settings: { fallbacks: [], accountRotation: false, extraCredits: false, auxiliaryRoutes: [], paidReviewer: false, unknownSettings: false } });
 const throws = (work: () => unknown, code: string) => assert.throws(work, error => error instanceof ModelRouteRefusal && error.code === code && error.message === code);
 test('fixture only: exact Pi route admitted; null integration never admitted', () => { assertSubscriptionRoute(fixture()); throws(() => assertSubscriptionRoute(fixture(), null), 'integration_unverified'); });
 const cases: [string, (value: RouteInspection) => void, string][] = [
@@ -17,7 +17,7 @@ const cases: [string, (value: RouteInspection) => void, string][] = [
   ['model config key', value => { value.credentials.modelConfigKey = true; }, 'api_key_injection'],
   ['env key', value => { value.credentials.environmentKeyNames = ['OPENAI_API_KEY']; }, 'api_key_injection'],
   ['unknown credential', value => { value.credentials.source = 'unknown'; }, 'credential_unverified'],
-  ['wrong credential provider', value => { value.credentials.provider = 'anthropic'; }, 'credential_unverified'],
+  ['wrong credential provider', value => { value.credentials.provider = 'google'; }, 'credential_unverified'],
   ['fallback', value => { value.settings.fallbacks = ['another']; }, 'fallback_configured'],
   ['rotation', value => { value.settings.accountRotation = true; }, 'fallback_configured'],
   ['credits', value => { value.settings.extraCredits = true; }, 'fallback_configured'],

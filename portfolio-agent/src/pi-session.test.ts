@@ -9,19 +9,19 @@ import { runnerFixture, syntheticResponses } from '../test/runner-fixture.ts';
 
 async function actualRuntime() {
   const credentials = new InMemoryCredentialStore();
-  await credentials.modify('google', async () => ({ type: 'api_key', key: 'synthetic-transport-canary' }));
+  await credentials.modify('anthropic', async () => ({ type: 'api_key', key: 'synthetic-transport-canary' }));
   return ModelRuntime.create({ credentials, modelsPath: null, allowModelNetwork: false, refreshOnCreate: false });
 }
-test('actual Pi SDK Gemini adapter uses ONLY injected host fetch, exact route/auth and raw provider identity', async () => {
+test('actual Pi SDK Anthropic adapter uses ONLY injected host fetch, exact route/auth and raw provider identity', async () => {
   const fixture = await runnerFixture(); let calls = 0; const originalFetch = globalThis.fetch;
   try {
     const runtime = await actualRuntime();
     const fetcher: typeof fetch = async (input, init) => {
       calls += 1;
-      const url = input instanceof Request ? input.url : String(input);
+      const url = new URL(input instanceof Request ? input.url : String(input));
       const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
-      assert.equal(url, PI_ENDPOINT); assert.equal(init?.redirect, 'error');
-      assert.equal(headers.get('x-goog-api-key'), 'synthetic-transport-canary');
+      assert.equal(url.origin + url.pathname, PI_ENDPOINT); assert.equal(init?.redirect, 'error');
+      assert.equal(headers.get('x-api-key'), 'synthetic-transport-canary');
       assert.equal(init?.signal?.aborted, false);
       const rawBody = typeof init?.body === 'string' ? init.body : '';
       assert.equal(rawBody.includes('synthetic-transport-canary'), false);

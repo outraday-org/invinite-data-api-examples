@@ -19,7 +19,7 @@ async function prepareRuntime(options: { release: string; authDir: string; cwd: 
     const dir = await privateDirectory(preparedOptions.authDir).catch(() => { throw new RunnerRefusal('auth_home_unsafe'); }); const file = await lstat(path);
     if (!file.isFile() || file.isSymbolicLink() || file.uid !== dir.uid || (file.mode & 0o777) !== 0o600 || file.nlink !== 1 || file.size > 65536 || await realpath(path) !== path) throw new RunnerRefusal('auth_home_unsafe');
     const stored: unknown = JSON.parse(await readFile(path, 'utf8'));
-    if (!record(stored) || Object.keys(stored).length !== 1 || !record(stored.google) || stored.google.type !== 'api_key' || typeof stored.google.key !== 'string' || !stored.google.key) throw new RunnerRefusal('credential_unverified');
+    if (!record(stored) || Object.keys(stored).length !== 1 || !record(stored.anthropic) || stored.anthropic.type !== 'api_key' || typeof stored.anthropic.key !== 'string' || !stored.anthropic.key) throw new RunnerRefusal('credential_unverified');
     // Persistence is the trusted Pi supervisor's credentials-mount obligation,
     // not something inferred merely from a temporary directory's POSIX mode.
     return { directoryMode: dir.mode & 0o777, fileMode: file.mode & 0o777, persistent: true, outsideSource: true, symlink: false };
