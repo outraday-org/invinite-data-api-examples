@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "privateRevision": "e2ccedac0998387eab9a6aa3101722cac82cc810c7ecc6ddd94091f736571fc8",
+  "privateRevision": "c1db4fb74781dabcfffcd69604c95deef06ebaafdc0e4f8de32e11c39e1fed98",
   "investment": {
     "schemaVersion": 1,
     "version": "owner-approved-2026-12-17",
@@ -151,5 +151,5 @@
       }
     }
   },
-  "digest": "ad274bcac2cbaa885a487dfacbb7913dbd53818758721b95e26ed07446552a0a"
+  "digest": "45a2ea73f821c76cfa229773e7376935d543c24be984d02660a7e3e10d969ce1"
 }
