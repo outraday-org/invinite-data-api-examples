@@ -23,6 +23,7 @@
     "./test-support/paper-proposal-fixture": "./src/paper/proposal-fixture.ts",
     "./test-support/runner-fixture": "./test/runner-fixture.ts",
     "./data/research-tools": "./src/data/research-tools.ts",
+    "./data/fallback-mcp": "./src/data/fallback-mcp.ts",
     "./data/provenance": "./src/data/provenance.ts",
     "./data/lab-input": "./src/data/lab-input.ts",
     "./data/news-evidence": "./src/data/news-evidence.ts",
