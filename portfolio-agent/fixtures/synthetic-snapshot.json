@@ -1,0 +1,8 @@
+{
+  "synthetic": true,
+  "purpose": "Scaffold fixture, not a packet contract or approved policy",
+  "currency": "USD",
+  "cash": 100,
+  "positions": [{ "symbol": "SYNTHETIC_EXAMPLE", "quantity": 1, "illustrativeValue": 5 }],
+  "watch": []
+}

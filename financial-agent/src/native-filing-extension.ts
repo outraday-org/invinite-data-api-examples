@@ -1,9 +1,9 @@
 import { readFile } from "node:fs/promises";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import Type from "typebox";
-import { connectData } from "./data-transport.ts";
-import { Failure, filingArgs, filingPayload, isFilingName, listSchema, readSchema, record, safeFailure, searchSchema, type FilingName } from "./filing-contract.ts";
-import { ResearchEvidence } from "./filing-research.ts";
+import { connectFilingData } from "@invinite-examples/research-data/transport";
+import { Failure, filingArgs, filingPayload, isFilingName, listSchema, readSchema, record, safeFailure, searchSchema, type FilingName } from "@invinite-examples/research-data/filing-contract";
+import { ResearchEvidence } from "@invinite-examples/research-data/filing-research";
 import { brandHeader } from "./native-brand.ts";
 
 const skill = new URL("../skills/filing-research/SKILL.md", import.meta.url);
@@ -13,10 +13,10 @@ const render = (value: { details?: { label?: string } }) => ({
   invalidate: () => undefined,
 });
 
-export function installFilingTools(pi: ExtensionAPI, connect = connectData) {
+export function installFilingTools(pi: ExtensionAPI, connect = connectFilingData) {
   const lifetime = new AbortController();
   const evidence = new ResearchEvidence();
-  let connection: ReturnType<typeof connectData> | undefined;
+  let connection: ReturnType<typeof connectFilingData> | undefined;
   async function invoke(name: FilingName, args: unknown, signal?: AbortSignal) {
     const request = signal ? AbortSignal.any([lifetime.signal, signal]) : lifetime.signal;
     try {

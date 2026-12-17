@@ -1,0 +1,55 @@
+{
+  "name": "@invinite-examples/portfolio-agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.19.0"
+  },
+  "packageManager": "pnpm@10.24.0",
+  "exports": {
+    "./policy": "./src/policy.ts",
+    "./contracts": "./src/contracts.ts",
+    "./approval-bundle": "./src/approval-bundle.ts",
+    "./model-route": "./src/model-route.ts",
+    "./memory/store": "./src/memory/store.ts",
+    "./memory/commit": "./src/memory/commit.ts",
+    "./memory/company-context": "./src/memory/company-context.ts",
+    "./memory/watch-candidates": "./src/memory/watch-candidates.ts",
+    "./memory/records": "./src/memory/records.ts",
+    "./memory/lifecycle": "./src/memory/lifecycle.ts",
+    "./test-support/policy-fixture": "./src/policy-fixture.ts",
+    "./test-support/bundle-fixture": "./src/bundle-fixture.ts",
+    "./test-support/paper-proposal-fixture": "./src/paper/proposal-fixture.ts",
+    "./test-support/runner-fixture": "./test/runner-fixture.ts",
+    "./data/research-tools": "./src/data/research-tools.ts",
+    "./data/provenance": "./src/data/provenance.ts",
+    "./data/lab-input": "./src/data/lab-input.ts",
+    "./data/news-evidence": "./src/data/news-evidence.ts",
+    "./runner": "./src/runner.ts",
+    "./native-agent": "./src/native-agent.ts",
+    "./native-extension": "./src/native-extension.ts",
+    "./subscription-runtime": "./src/subscription-runtime.ts",
+    "./checkpoints": "./src/checkpoints.ts",
+    "./research-commit-service": "./src/research-commit-service.ts",
+    "./research-protocol": "./src/research-protocol.ts",
+    "./research-remote-service": "./src/research-remote-service.ts",
+    "./runner-host": "./src/runner-host.ts",
+    "./tools/lab-tools": "./src/tools/lab-tools.ts",
+    "./tools/image-input": "./src/tools/image-input.ts",
+    "./tools/process-supervisor": "./src/tools/process-supervisor.ts",
+    "./paper/price-rule": "./src/paper/price-rule.ts",
+    "./paper/calendar-loader": "./src/paper/calendar-loader.ts",
+    "./paper/proposal": "./src/paper/proposal.ts"
+  },
+  "scripts": {
+    "test": "node --test test/scaffold.test.ts src/*.test.ts src/memory/*.test.ts src/data/*.test.ts src/tools/*.test.ts src/paper/*.test.ts",
+    "research:preflight": "node src/native-agent.ts"
+  },
+  "dependencies": {
+    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-coding-agent": "1.8.0",
+    "@invinite-examples/research-data": "link:../research-data",
+    "typebox": "1.3.27"
+  }
+}

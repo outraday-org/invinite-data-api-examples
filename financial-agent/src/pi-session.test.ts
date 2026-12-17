@@ -3,8 +3,8 @@ import { Readable, Writable } from "node:stream";
 import { test } from "node:test";
 import { readConfig, runAgent } from "./agent.ts";
 import { makeSession, MODEL } from "./pi-session.ts";
-import { ResearchEvidence } from "./filing-research.ts";
-import type { FilingTransport } from "./filing-contract.ts";
+import { ResearchEvidence } from "@invinite-examples/research-data/filing-research";
+import type { FilingTransport } from "@invinite-examples/research-data/filing-contract";
 import { block, passage, readArgs, readResult, searchArgs, searchResult, url, version } from "./test-fixtures.ts";
 
 const signal = () => new AbortController().signal;

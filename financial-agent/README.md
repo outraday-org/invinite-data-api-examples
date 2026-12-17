@@ -4,16 +4,18 @@ Ask a free-form question about a public company’s SEC filing in a Pi conversat
 
 ## Run it
 
-Use Node.js `22.19.0` or newer and npm. No global Pi installation is needed. Clone the repository, install the pinned dependencies, and run the offline tests:
+Use Node.js `24.19.0`, pnpm `10.24.0` for the neutral shared package, and npm for this existing example. No global Pi installation is needed. Clone the repository, install both packages' pinned dependencies, and run the offline tests:
 
 ```sh
 git clone https://github.com/outraday-org/invinite-data-api-examples.git
-cd invinite-data-api-examples/financial-agent
+cd invinite-data-api-examples/research-data
+pnpm install --frozen-lockfile --ignore-scripts
+cd ../financial-agent
 npm ci
 npm test
 ```
 
-If you already cloned the repository, start with `cd financial-agent` from its root.
+If you already cloned the repository, install `research-data` first and then enter `financial-agent`. The shared examples-owned package supplies the MCP wire implementation and full filing/citation validators. This example imports its exports directly, and still exposes **only** filing list/search/read; portfolio-only financial tools and shell execution remain unavailable. No old internal-module aliases remain. The local directory dependency is development wiring, not an immutable production release pin.
 
 Tests use synthetic model and Data responses; no credentials or network are needed for the tests. To use the real services, create a local `.env` if you don't already have one:
 

@@ -41,7 +41,7 @@ export function selectedBlocks(selector: string): Set<string> {
     const start = Number(first.slice(1));
     const end = Number(last.slice(1));
     if (start > end || end - start + 1 + ids.size > maxBlocks || first.length !== last.length) throw new Failure("arguments");
-    for (let n = start; n <= end; n++) {
+    for (let n = start; n <= end; n += 1) {
       const id = `b${String(n).padStart(first.length - 1, "0")}`;
       if (ids.has(id)) throw new Failure("arguments");
       ids.add(id);
