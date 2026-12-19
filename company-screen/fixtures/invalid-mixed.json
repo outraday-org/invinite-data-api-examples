@@ -1,0 +1,11 @@
+{
+  "basis": "ttm",
+  "filters": [
+    { "field": "is_total_revenue", "op": "gt", "value": 100000000 }
+  ],
+  "where": {
+    "and": [
+      { "field": "ratio_net_margin_pct", "op": "gt", "value": 20 }
+    ]
+  }
+}

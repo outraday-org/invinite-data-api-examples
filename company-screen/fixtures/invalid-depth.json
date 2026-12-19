@@ -1,0 +1,20 @@
+{
+  "basis": "ttm",
+  "where": {
+    "and": [
+      {
+        "or": [
+          {
+            "and": [
+              {
+                "or": [
+                  { "field": "ratio_net_margin_pct", "op": "gt", "value": 20 }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

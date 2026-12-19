@@ -1,0 +1,20 @@
+{
+  "basis": "ttm",
+  "where": {
+    "and": [
+      { "field": "is_total_revenue", "op": "gt", "value": 100000000 },
+      {
+        "or": [
+          { "field": "ratio_net_margin_pct", "op": "gt", "value": 20 },
+          { "field": "growth_total_revenue:yoy", "op": "gt", "value": 10 }
+        ]
+      }
+    ]
+  },
+  "columns": [
+    "is_total_revenue",
+    "ratio_net_margin_pct",
+    "growth_total_revenue:yoy"
+  ],
+  "sort": "-is_total_revenue"
+}

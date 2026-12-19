@@ -1,0 +1,22 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      '@invinite-org/data-api-client':
+        specifier: file:../../invinite-data-api/sdks/data/typescript
+        version: file:../../invinite-data-api/sdks/data/typescript
+
+packages:
+
+  '@invinite-org/data-api-client@file:../../invinite-data-api/sdks/data/typescript':
+    resolution: {directory: ../../invinite-data-api/sdks/data/typescript, type: directory}
+
+snapshots:
+
+  '@invinite-org/data-api-client@file:../../invinite-data-api/sdks/data/typescript': {}

@@ -1,0 +1,18 @@
+{
+  "name": "@invinite-examples/company-screen",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.19.0"
+  },
+  "packageManager": "pnpm@10.24.0",
+  "scripts": {
+    "run:http": "node http-screen.mjs",
+    "run:ts": "node ts-screen.ts",
+    "test": "node --test test/company-screen.test.mjs"
+  },
+  "dependencies": {
+    "@invinite-org/data-api-client": "^19.8.0"
+  }
+}
