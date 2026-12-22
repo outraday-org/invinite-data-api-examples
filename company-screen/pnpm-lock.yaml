@@ -1,0 +1,22 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      '@invinite-org/data-api-client':
+        specifier: ^20.0.0
+        version: 20.0.0
+
+packages:
+
+  '@invinite-org/data-api-client@20.0.0':
+    resolution: {integrity: sha512-vHaeGvEh90Vd7TwzZlhNMEYQRdcSJcOeFsC5G/gOsQLaMmOBku+oUk6mUl39UpxP40ounDCo90Pq9rd2wmz7jQ==}
+
+snapshots:
+
+  '@invinite-org/data-api-client@20.0.0': {}
