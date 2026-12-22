@@ -37,11 +37,9 @@ with synthetic records; opt-in live runs print `"mode": "live"`.
 
 ## SDK version pinning
 
-> **Candidate `20.0.0` note:** `package.json` (`^20.0.0`) and `requirements.txt` (`>=20.0.0,<21.0.0`)
-> are pinned to the `20.0.0` release line and are only updated when the owner authorizes a release.
-> Offline candidate verification uses the local Task 5 TypeScript tarball (`../invinite-data-api/sdks/data/typescript`)
-> and Python wheel (`../invinite-data-api/sdks/data/python/dist/invinite_data_api-*-py3-none-any.whl`)
-> installed into gitignored `node_modules/` and `.venv/`.
+`package.json` (`^20.0.1`) and `requirements.txt` (`>=20.0.1,<21.0.0`) use the published Data SDK 20.0.1, the first
+release with per-use period pins in both the TypeScript and the Python request models. `pnpm install` and
+`pip install -r requirements.txt` fetch them from npm and PyPI.
 
 ## Run offline (default, local stub)
 

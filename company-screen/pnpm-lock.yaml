@@ -9,14 +9,14 @@ importers:
   .:
     dependencies:
       '@invinite-org/data-api-client':
-        specifier: ^20.0.0
-        version: 20.0.0
+        specifier: ^20.0.1
+        version: 20.0.1
 
 packages:
 
-  '@invinite-org/data-api-client@20.0.0':
-    resolution: {integrity: sha512-vHaeGvEh90Vd7TwzZlhNMEYQRdcSJcOeFsC5G/gOsQLaMmOBku+oUk6mUl39UpxP40ounDCo90Pq9rd2wmz7jQ==}
+  '@invinite-org/data-api-client@20.0.1':
+    resolution: {integrity: sha512-vqZ8qFMAXmAhg1O7MPRwAP9HpnUzrhsrVhxvBn8+VGoW8dsrcOTj9sx4G6FWdORTdn9BfQUvsYQELDWKwErlMg==}
 
 snapshots:
 
-  '@invinite-org/data-api-client@20.0.0': {}
+  '@invinite-org/data-api-client@20.0.1': {}
