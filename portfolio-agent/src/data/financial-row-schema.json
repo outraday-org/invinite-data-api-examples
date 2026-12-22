@@ -1,20 +1,24 @@
 {
-  "type": "object",
-  "required": [
-    "company",
-    "fiscal_year",
-    "fiscal_quarter",
-    "period",
-    "period_start",
-    "period_end",
-    "calendar_year",
-    "calendar_quarter",
-    "currency",
-    "source",
-    "statements"
-  ],
-  "properties": {
-    "company": {
+  "$defs": {
+    "ExactRational": {
+      "type": "object",
+      "required": [
+        "numerator",
+        "denominator"
+      ],
+      "properties": {
+        "numerator": {
+          "type": "string",
+          "minLength": 1
+        },
+        "denominator": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "CompanyRef": {
       "type": "object",
       "required": [
         "cik",
@@ -35,6 +39,844 @@
           ]
         }
       }
+    },
+    "FilingSource": {
+      "type": "object",
+      "required": [
+        "accession",
+        "form",
+        "filed_at",
+        "restated",
+        "is_preliminary"
+      ],
+      "properties": {
+        "accession": {
+          "type": "string"
+        },
+        "form": {
+          "type": "string"
+        },
+        "filed_at": {
+          "type": "string"
+        },
+        "restated": {
+          "type": "boolean"
+        },
+        "is_preliminary": {
+          "type": "boolean"
+        }
+      }
+    },
+    "StandardizedDetailedFacts": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/StandardizedDetailedFact"
+      }
+    },
+    "StandardizedDetailedFact": {
+      "type": "object",
+      "required": [
+        "value",
+        "quality",
+        "source_kind",
+        "proof_status",
+        "reason_codes",
+        "unit_kind",
+        "unit",
+        "currency",
+        "scale",
+        "source_cell",
+        "fact_id",
+        "formula",
+        "accession",
+        "html_tag_id",
+        "parent_id",
+        "value_as_reported",
+        "split_factor"
+      ],
+      "properties": {
+        "value": {
+          "type": "number"
+        },
+        "quality": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "reported",
+                "calculated",
+                "estimated"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_kind": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "xbrl",
+                "html",
+                "press_release",
+                "calculation"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "proof_status": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "partial",
+            "unavailable"
+          ]
+        },
+        "reason_codes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unit_kind": {
+          "type": "string",
+          "enum": [
+            "money",
+            "shares",
+            "per_share",
+            "ratio",
+            "percent",
+            "unknown"
+          ]
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_cell": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormulaSourceCell"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fact_id": {
+          "type": "string"
+        },
+        "formula": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormulaProof"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "accession": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "html_tag_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "parent_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "calculation": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StandardizedCalculationTerm"
+          }
+        },
+        "value_as_reported": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "split_factor": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "StandardizedCalculationTerm": {
+      "type": "object",
+      "required": [
+        "metric_id",
+        "weight"
+      ],
+      "properties": {
+        "metric_id": {
+          "type": "string"
+        },
+        "weight": {
+          "type": "number"
+        }
+      }
+    },
+    "FormulaSourceCell": {
+      "type": "object",
+      "properties": {
+        "version_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "table": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "row": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "column": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "printed_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "FormulaPeriod": {
+      "type": "object",
+      "required": [
+        "start_date",
+        "end_date",
+        "days"
+      ],
+      "properties": {
+        "start_date": {
+          "type": "string"
+        },
+        "end_date": {
+          "type": "string"
+        },
+        "days": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "FormulaRounding": {
+      "type": "object",
+      "required": [
+        "mode",
+        "scale"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "ROUND_HALF_EVEN",
+            "ROUND_HALF_UP",
+            "ROUND_HALF_DOWN",
+            "ROUND_DOWN",
+            "ROUND_UP",
+            "ROUND_FLOOR",
+            "ROUND_CEILING"
+          ]
+        },
+        "scale": {
+          "type": "integer"
+        }
+      }
+    },
+    "FormulaUncertainty": {
+      "type": "object",
+      "required": [
+        "half_ulp_bound",
+        "method",
+        "disclosed_precision"
+      ],
+      "properties": {
+        "half_ulp_bound": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "disclosed_precision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "FormulaExpressionNode": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "ref"
+          ],
+          "properties": {
+            "ref": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "constant",
+            "unit"
+          ],
+          "properties": {
+            "constant": {
+              "type": "string",
+              "minLength": 1
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "args"
+          ],
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "add",
+                "subtract",
+                "multiply",
+                "divide"
+              ]
+            },
+            "args": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "$ref": "#/$defs/FormulaExpressionNode"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "FormulaOperand": {
+      "type": "object",
+      "required": [
+        "ref",
+        "source_id",
+        "issuer_cik",
+        "accession",
+        "form",
+        "source_kind",
+        "period",
+        "effective_date",
+        "raw_value",
+        "unit_kind",
+        "unit",
+        "currency",
+        "scale",
+        "split_adjustment",
+        "sign_adjustment",
+        "normalized_value",
+        "coefficient",
+        "contribution",
+        "precision",
+        "quality",
+        "source_cell"
+      ],
+      "properties": {
+        "ref": {
+          "type": "string"
+        },
+        "source_id": {
+          "type": "string"
+        },
+        "issuer_cik": {
+          "type": "string"
+        },
+        "accession": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "form": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_kind": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "xbrl",
+                "html",
+                "press_release",
+                "calculation"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "period": {
+          "$ref": "#/$defs/FormulaPeriod"
+        },
+        "effective_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "raw_value": {
+          "type": "string"
+        },
+        "unit_kind": {
+          "type": "string",
+          "enum": [
+            "money",
+            "shares",
+            "per_share",
+            "ratio",
+            "percent",
+            "unknown"
+          ]
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "split_adjustment": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "$ref": "#/$defs/ExactRational"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sign_adjustment": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "$ref": "#/$defs/ExactRational"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "normalized_value": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "$ref": "#/$defs/ExactRational"
+            }
+          ]
+        },
+        "coefficient": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "$ref": "#/$defs/ExactRational"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contribution": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "$ref": "#/$defs/ExactRational"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "precision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quality": {
+          "type": "string",
+          "enum": [
+            "reported",
+            "calculated",
+            "estimated"
+          ]
+        },
+        "source_cell": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormulaSourceCell"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "nested_proof": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormulaProof"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "FormulaProof": {
+      "type": "object",
+      "required": [
+        "version",
+        "method",
+        "quality",
+        "source_kind",
+        "proof_status",
+        "reason_codes",
+        "target",
+        "unit_kind",
+        "unit",
+        "currency",
+        "scale",
+        "expression",
+        "operands",
+        "result",
+        "rounding",
+        "uncertainty"
+      ],
+      "properties": {
+        "version": {
+          "type": "integer",
+          "enum": [
+            1
+          ]
+        },
+        "method": {
+          "type": "string"
+        },
+        "quality": {
+          "type": "string",
+          "enum": [
+            "reported",
+            "calculated",
+            "estimated"
+          ]
+        },
+        "source_kind": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "xbrl",
+                "html",
+                "press_release",
+                "calculation"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "proof_status": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "partial",
+            "unavailable"
+          ]
+        },
+        "reason_codes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "target": {
+          "$ref": "#/$defs/FormulaPeriod"
+        },
+        "unit_kind": {
+          "type": "string",
+          "enum": [
+            "money",
+            "shares",
+            "per_share",
+            "ratio",
+            "percent",
+            "unknown"
+          ]
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expression": {
+          "$ref": "#/$defs/FormulaExpressionNode"
+        },
+        "operands": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/FormulaOperand"
+          }
+        },
+        "result": {
+          "type": "string"
+        },
+        "rounding": {
+          "$ref": "#/$defs/FormulaRounding"
+        },
+        "uncertainty": {
+          "$ref": "#/$defs/FormulaUncertainty"
+        }
+      }
+    }
+  },
+  "type": "object",
+  "required": [
+    "company",
+    "fiscal_year",
+    "fiscal_quarter",
+    "period",
+    "period_start",
+    "period_end",
+    "calendar_year",
+    "calendar_quarter",
+    "currency",
+    "source",
+    "statements"
+  ],
+  "properties": {
+    "company": {
+      "$ref": "#/$defs/CompanyRef"
     },
     "fiscal_year": {
       "type": "integer"
@@ -85,31 +927,7 @@
       ]
     },
     "source": {
-      "type": "object",
-      "required": [
-        "accession",
-        "form",
-        "filed_at",
-        "restated",
-        "is_preliminary"
-      ],
-      "properties": {
-        "accession": {
-          "type": "string"
-        },
-        "form": {
-          "type": "string"
-        },
-        "filed_at": {
-          "type": "string"
-        },
-        "restated": {
-          "type": "boolean"
-        },
-        "is_preliminary": {
-          "type": "boolean"
-        }
-      }
+      "$ref": "#/$defs/FilingSource"
     },
     "statements": {
       "type": "object",
@@ -121,239 +939,7 @@
           ],
           "properties": {
             "facts": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "object",
-                "required": [
-                  "value",
-                  "unit",
-                  "fact_id",
-                  "formula",
-                  "accession",
-                  "html_tag_id",
-                  "parent_id",
-                  "value_as_reported",
-                  "split_factor"
-                ],
-                "properties": {
-                  "value": {
-                    "type": "number"
-                  },
-                  "unit": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "fact_id": {
-                    "type": "string"
-                  },
-                  "formula": {
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "required": [
-                          "formula_str",
-                          "members"
-                        ],
-                        "properties": {
-                          "formula_str": {
-                            "type": "string"
-                          },
-                          "members": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "required": [
-                                "type",
-                                "value"
-                              ],
-                              "properties": {
-                                "type": {
-                                  "type": "string",
-                                  "enum": [
-                                    "reported",
-                                    "standardized"
-                                  ]
-                                },
-                                "value": {
-                                  "type": "number"
-                                },
-                                "concept": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "start_date": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "end_date": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "instant_date": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "segment": {
-                                  "anyOf": [
-                                    {
-                                      "type": "object",
-                                      "additionalProperties": true
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "fiscal_period_type": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "metric_id": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "fiscal_year": {
-                                  "anyOf": [
-                                    {
-                                      "type": "integer"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "fiscal_quarter": {
-                                  "anyOf": [
-                                    {
-                                      "type": "integer"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                }
-                              }
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "accession": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "html_tag_id": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "parent_id": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "calculation": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "required": [
-                        "metric_id",
-                        "weight"
-                      ],
-                      "properties": {
-                        "metric_id": {
-                          "type": "string"
-                        },
-                        "weight": {
-                          "type": "number"
-                        }
-                      }
-                    }
-                  },
-                  "value_as_reported": {
-                    "anyOf": [
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "split_factor": {
-                    "anyOf": [
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                }
-              }
+              "$ref": "#/$defs/StandardizedDetailedFacts"
             }
           }
         },
@@ -364,239 +950,7 @@
           ],
           "properties": {
             "facts": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "object",
-                "required": [
-                  "value",
-                  "unit",
-                  "fact_id",
-                  "formula",
-                  "accession",
-                  "html_tag_id",
-                  "parent_id",
-                  "value_as_reported",
-                  "split_factor"
-                ],
-                "properties": {
-                  "value": {
-                    "type": "number"
-                  },
-                  "unit": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "fact_id": {
-                    "type": "string"
-                  },
-                  "formula": {
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "required": [
-                          "formula_str",
-                          "members"
-                        ],
-                        "properties": {
-                          "formula_str": {
-                            "type": "string"
-                          },
-                          "members": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "required": [
-                                "type",
-                                "value"
-                              ],
-                              "properties": {
-                                "type": {
-                                  "type": "string",
-                                  "enum": [
-                                    "reported",
-                                    "standardized"
-                                  ]
-                                },
-                                "value": {
-                                  "type": "number"
-                                },
-                                "concept": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "start_date": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "end_date": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "instant_date": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "segment": {
-                                  "anyOf": [
-                                    {
-                                      "type": "object",
-                                      "additionalProperties": true
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "fiscal_period_type": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "metric_id": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "fiscal_year": {
-                                  "anyOf": [
-                                    {
-                                      "type": "integer"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "fiscal_quarter": {
-                                  "anyOf": [
-                                    {
-                                      "type": "integer"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                }
-                              }
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "accession": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "html_tag_id": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "parent_id": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "calculation": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "required": [
-                        "metric_id",
-                        "weight"
-                      ],
-                      "properties": {
-                        "metric_id": {
-                          "type": "string"
-                        },
-                        "weight": {
-                          "type": "number"
-                        }
-                      }
-                    }
-                  },
-                  "value_as_reported": {
-                    "anyOf": [
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "split_factor": {
-                    "anyOf": [
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                }
-              }
+              "$ref": "#/$defs/StandardizedDetailedFacts"
             }
           }
         },
@@ -607,239 +961,7 @@
           ],
           "properties": {
             "facts": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "object",
-                "required": [
-                  "value",
-                  "unit",
-                  "fact_id",
-                  "formula",
-                  "accession",
-                  "html_tag_id",
-                  "parent_id",
-                  "value_as_reported",
-                  "split_factor"
-                ],
-                "properties": {
-                  "value": {
-                    "type": "number"
-                  },
-                  "unit": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "fact_id": {
-                    "type": "string"
-                  },
-                  "formula": {
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "required": [
-                          "formula_str",
-                          "members"
-                        ],
-                        "properties": {
-                          "formula_str": {
-                            "type": "string"
-                          },
-                          "members": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "required": [
-                                "type",
-                                "value"
-                              ],
-                              "properties": {
-                                "type": {
-                                  "type": "string",
-                                  "enum": [
-                                    "reported",
-                                    "standardized"
-                                  ]
-                                },
-                                "value": {
-                                  "type": "number"
-                                },
-                                "concept": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "start_date": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "end_date": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "instant_date": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "segment": {
-                                  "anyOf": [
-                                    {
-                                      "type": "object",
-                                      "additionalProperties": true
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "fiscal_period_type": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "metric_id": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "fiscal_year": {
-                                  "anyOf": [
-                                    {
-                                      "type": "integer"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                },
-                                "fiscal_quarter": {
-                                  "anyOf": [
-                                    {
-                                      "type": "integer"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                }
-                              }
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "accession": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "html_tag_id": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "parent_id": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "calculation": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "required": [
-                        "metric_id",
-                        "weight"
-                      ],
-                      "properties": {
-                        "metric_id": {
-                          "type": "string"
-                        },
-                        "weight": {
-                          "type": "number"
-                        }
-                      }
-                    }
-                  },
-                  "value_as_reported": {
-                    "anyOf": [
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "split_factor": {
-                    "anyOf": [
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                }
-              }
+              "$ref": "#/$defs/StandardizedDetailedFacts"
             }
           }
         }

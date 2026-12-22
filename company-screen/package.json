@@ -13,6 +13,6 @@
     "test": "node --test test/company-screen.test.mjs"
   },
   "dependencies": {
-    "@invinite-org/data-api-client": "^19.8.0"
+    "@invinite-org/data-api-client": "^20.0.0"
   }
 }

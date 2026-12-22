@@ -27,6 +27,11 @@ const PAGE_1_ROWS = [
       ratio_net_margin_pct: 27.6,
       "growth_total_revenue:yoy": 11.4,
     },
+    value_flags: {
+      is_total_revenue: ["quality_reported"],
+      ratio_net_margin_pct: ["quality_calculated"],
+      "growth_total_revenue:yoy": ["quality_estimated"],
+    },
   },
   {
     company: { cik: "0000789019", ticker: "MSFT" },
@@ -65,6 +70,19 @@ const PAGE_2_ROWS = [
   },
 ];
 
+const REGISTRATION_ONLY_FIELDS = new Set([
+  "offering_id",
+  "ipo_status",
+  "registration_status",
+  "registration_id",
+]);
+const REGISTRATION_ONLY_PARAMS = new Set([
+  "include_pre_ipo",
+  "include_registrations",
+  "include_offerings",
+  "subject_type",
+]);
+
 function validateWhereTree(node, depth = 1, state = { leaves: 0 }) {
   if (typeof node !== "object" || node === null || Array.isArray(node)) {
     return "where must be an object with a single 'and' or 'or' key.";
@@ -89,6 +107,8 @@ function validateWhereTree(node, depth = 1, state = { leaves: 0 }) {
       if (nestedError) return nestedError;
     } else if (typeof child.field !== "string" || typeof child.op !== "string") {
       return "where leaf predicates must specify string 'field' and 'op'.";
+    } else if (REGISTRATION_ONLY_FIELDS.has(child.field)) {
+      return `Registration-only field '${child.field}' is never eligible for Company Screen.`;
     } else {
       state.leaves += 1;
       if (state.leaves > MAX_LEAVES) {
@@ -102,6 +122,11 @@ function validateWhereTree(node, depth = 1, state = { leaves: 0 }) {
 function validateScreenBody(body) {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     return { code: "invalid_parameter", param: "body", detail: "Request body must be a JSON object." };
+  }
+  for (const key of Object.keys(body)) {
+    if (REGISTRATION_ONLY_PARAMS.has(key)) {
+      return { code: "invalid_parameter", param: key, detail: "Registration-only subjects cannot enter Company Screen." };
+    }
   }
   if (Object.hasOwn(body, "limit") || Object.hasOwn(body, "cursor")) {
     return { code: "invalid_parameter", param: "body", detail: "Send limit and cursor as query parameters, not inside the JSON body." };
@@ -120,8 +145,15 @@ function validateScreenBody(body) {
       return { code: "invalid_parameter", param: "where", detail: whereError };
     }
   }
-  if (hasFilters && (!Array.isArray(body.filters) || body.filters.length === 0)) {
-    return { code: "invalid_parameter", param: "filters", detail: "filters must be a non-empty array." };
+  if (hasFilters) {
+    if (!Array.isArray(body.filters) || body.filters.length === 0) {
+      return { code: "invalid_parameter", param: "filters", detail: "filters must be a non-empty array." };
+    }
+    for (const f of body.filters) {
+      if (f && typeof f === "object" && REGISTRATION_ONLY_FIELDS.has(f.field)) {
+        return { code: "invalid_parameter", param: "filters", detail: `Registration-only field '${f.field}' is never eligible for Company Screen.` };
+      }
+    }
   }
   return null;
 }

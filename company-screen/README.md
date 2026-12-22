@@ -17,10 +17,10 @@ is required and there is no fallback to production.
 
 ## SDK version pinning
 
-> **Pre-publish note:** Until Task 1 publishes the grouped-`where` SDK release to npm and PyPI
-> (`pnpm sdk:publish <version>` in `invinite-data-api`), `package.json` and `requirements.txt`
-> point to the local generated SDK trees in `../../invinite-data-api/sdks/data/{typescript,python}`.
-> Replace both with the exact published version pin once released.
+> **Candidate `20.0.0` note:** `package.json` (`^20.0.0`) and `requirements.txt` (`>=20.0.0,<21.0.0`)
+> target the `20.0.0` canonical formula-proof major. Offline validation uses the local candidate
+> npm tarball and Python wheel (no unresolved registry lockfile is committed); registry installation
+> is verified once `20.0.0` is published.
 
 ## Run offline (default, local stub)
 

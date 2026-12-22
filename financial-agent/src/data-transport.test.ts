@@ -69,6 +69,24 @@ test("real Streamable HTTP client discovers both pages and only dispatches valid
   } finally { await data.close(); }
 });
 
+test("filing-only transport explicitly refuses financials, screen, call_api and IPO tools from candidate catalog", async () => {
+  const candidateCatalog = [
+    ...contract,
+    { name: "get_financials", inputSchema: { type: "object" }, outputSchema: contract[0].outputSchema, annotations: contract[0].annotations },
+    { name: "screen_companies", inputSchema: { type: "object" }, outputSchema: contract[0].outputSchema, annotations: contract[0].annotations },
+    { name: "call_api", inputSchema: { type: "object" }, outputSchema: contract[0].outputSchema, annotations: contract[0].annotations },
+    { name: "get_ipo_financials", inputSchema: { type: "object" }, outputSchema: contract[0].outputSchema, annotations: contract[0].annotations },
+  ] as unknown as typeof contract;
+  const { requests, fetcher } = server({ pages: [{ tools: candidateCatalog }] });
+  const data = await connectFilingData("offline-data", signal(), fetcher);
+  try {
+    for (const denied of ["get_financials", "screen_companies", "call_api", "get_ipo_financials", "getIpoFinancials", "list_ipos"]) {
+      await assert.rejects(data.call(denied as never, {}, signal()), { code: "refused" });
+    }
+    assert.equal(requests.filter(request => request.method === "tools/call").length, 0);
+  } finally { await data.close(); }
+});
+
 test("discovery refuses cursor loops, redirects and incompatible protocol versions", async () => {
   const cycle = server({ pages: [{ tools: [], nextCursor: "repeat" }, { tools: [], nextCursor: "repeat" }] });
   await assert.rejects(connectFilingData("offline-data", signal(), cycle.fetcher), { code: "schema" });

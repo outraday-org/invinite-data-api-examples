@@ -30,6 +30,7 @@ export interface TsScreenSummary {
   groupedTickers: string[];
   terminalHasMore: boolean | null;
   flatTickers: string[];
+  firstRowValueFlags: Record<string, string[]> | null;
   invalidDepthRejectedLocally: boolean;
   invalidDepthHttpCode: string;
   invalidMixedHttpCode: string;
@@ -105,11 +106,19 @@ export async function runTsScreenExample(
     assert.equal(invalidMixedHttpCode, "invalid_parameter");
   }
 
+  for (const page of groupedPages) {
+    for (const row of page.data) {
+      assert.ok(row.exchange && row.exchange.length > 0, "Screen rows must carry a listed exchange");
+      assert.ok(row.company.ticker && row.company.ticker.length > 0, "Screen rows must carry a listed ticker");
+    }
+  }
+
   return {
     groupedPageCount: groupedPages.length,
     groupedTickers: groupedPages.flatMap((page) => page.data.map((row) => row.company.ticker ?? row.company.cik)),
     terminalHasMore: groupedPages.at(-1)?.has_more ?? null,
     flatTickers: flatPage.data.map((row) => row.company.ticker ?? row.company.cik),
+    firstRowValueFlags: groupedPages[0]?.data[0]?.value_flags ?? null,
     invalidDepthRejectedLocally,
     invalidDepthHttpCode: httpDepthProblem.code,
     invalidMixedHttpCode,

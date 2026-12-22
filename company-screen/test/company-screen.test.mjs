@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { ScreenCompaniesRequestFromJSON } from "@invinite-org/data-api-client";
 import { loadFixture, runHttpScreenExample } from "../http-screen.mjs";
 import { startStubServer } from "../stub-server.mjs";
 import { runTsScreenExample } from "../ts-screen.ts";
@@ -45,6 +46,11 @@ describe("company-screen offline stub checks (HTTP + TypeScript SDK)", () => {
       assert.deepEqual(summary.groupedTickers, ["AAPL", "MSFT", "NVDA"]);
       assert.equal(summary.terminalHasMore, false);
       assert.deepEqual(summary.flatTickers, ["AAPL", "MSFT"]);
+      assert.deepEqual(summary.firstRowValueFlags, {
+        is_total_revenue: ["quality_reported"],
+        ratio_net_margin_pct: ["quality_calculated"],
+        "growth_total_revenue:yoy": ["quality_estimated"],
+      });
       assert.equal(summary.invalidDepthRejectedLocally, true);
       assert.equal(summary.invalidDepthHttpCode, "invalid_parameter");
       assert.equal(summary.invalidMixedHttpCode, "invalid_parameter");
@@ -66,6 +72,43 @@ describe("company-screen offline stub checks (HTTP + TypeScript SDK)", () => {
       assert.deepEqual(flat.body, flatFixture);
       assert.deepEqual(depth.body, invalidDepthFixture);
       assert.deepEqual(mixed.body, invalidMixedFixture);
+    } finally {
+      await stub.close();
+    }
+  });
+
+  it("cannot include registration-only subjects in Company Screen requests or responses", async () => {
+    const stub = await startStubServer();
+    try {
+      // TS SDK 20.0.0 ScreenCompaniesRequest strictly rejects unknown registration/pre-IPO switches locally.
+      assert.throws(() =>
+        ScreenCompaniesRequestFromJSON({
+          ...loadFixture("grouped-where.json"),
+          include_pre_ipo: true,
+        }),
+      );
+      assert.throws(() =>
+        ScreenCompaniesRequestFromJSON({
+          ...loadFixture("grouped-where.json"),
+          include_registrations: true,
+        }),
+      );
+
+      // Raw HTTP attempts to query registration-only fields or switches are refused with HTTP 400 (0 credits).
+      for (const badBody of [
+        { basis: "ttm", where: { and: [{ field: "offering_id", op: "eq", value: "0000000001-26-000001" }] } },
+        { ...loadFixture("grouped-where.json"), include_pre_ipo: true },
+      ]) {
+        const res = await fetch(new URL("/v1/screen?limit=2", stub.baseUrl), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(badBody),
+        });
+        assert.equal(res.status, 400);
+        assert.equal(res.headers.get("x-credits-charged"), "0");
+        const problem = await res.json();
+        assert.equal(problem.code, "invalid_parameter");
+      }
     } finally {
       await stub.close();
     }

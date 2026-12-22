@@ -105,11 +105,18 @@ def run_py_screen_example(
         else:
             raise AssertionError("Expected mixed filters + where to fail with HTTP 400")
 
+    for page in grouped_pages:
+        for row in page.data:
+            assert row.exchange, "Screen rows must carry a listed exchange"
+            assert row.company.ticker, "Screen rows must carry a listed ticker"
+
+    first_flags = grouped_pages[0].data[0].value_flags if grouped_pages and grouped_pages[0].data else None
     return {
         "groupedPageCount": len(grouped_pages),
         "groupedTickers": [row.company.ticker or row.company.cik for page in grouped_pages for row in page.data],
         "terminalHasMore": grouped_pages[-1].has_more if grouped_pages else None,
         "flatTickers": [row.company.ticker or row.company.cik for row in flat_page.data],
+        "firstRowValueFlags": first_flags,
         "invalidDepthRejectedLocally": invalid_depth_rejected_locally,
         "invalidDepthHttpCode": depth_problem["code"],
         "invalidMixedHttpCode": invalid_mixed_http_code,
