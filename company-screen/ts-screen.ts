@@ -60,7 +60,7 @@ async function expectScreenHttp400(
   } catch (error) {
     assert.ok(error instanceof ResponseError, `Expected ResponseError for ${label}`);
     assert.equal(error.response.status, 400);
-    assert.equal(error.response.headers.get("x-credits-charged"), "0");
+    assert.ok([null, "0"].includes(error.response.headers.get("x-credits-charged")), "a refused request is never charged");
     const problem = (await error.response.json()) as { code?: string };
     const code = problem.code ?? "";
     assert.equal(code, expectedCode);
@@ -166,7 +166,7 @@ export async function runTsScreenExample(
       body: JSON.stringify(invalidBody),
     });
     assert.equal(response.status, 400);
-    assert.equal(response.headers.get("x-credits-charged"), "0");
+    assert.ok([null, "0"].includes(response.headers.get("x-credits-charged")), "a refused request is never charged");
     const problem = (await response.json()) as { code?: string };
     assert.equal(problem.code, "invalid_parameter");
     return problem.code;

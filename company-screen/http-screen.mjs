@@ -14,6 +14,9 @@ import { startStubServer } from "./stub-server.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MAX_PAGES = 2;
 
+/** A refused request costs nothing: production sends no credits header on it, the stub sends 0. */
+const assertNotCharged = (header) => assert.ok(header === null || header === "0", `refused request charged ${header}`);
+
 export function loadFixture(name) {
   return JSON.parse(readFileSync(resolve(HERE, "fixtures", name), "utf8"));
 }
@@ -115,7 +118,7 @@ export async function runHttpScreenExample(
     const mismatch = await postScreen(baseUrl, mutatedOrBody, { limit: 2, cursor: page1Cursor, apiKey });
     assert.equal(mismatch.status, 400);
     assert.equal(mismatch.payload.code, "cursor_mismatch");
-    assert.equal(mismatch.creditsCharged, "0");
+    assertNotCharged(mismatch.creditsCharged);
     cursorPinChangeCode = mismatch.payload.code;
   }
 
@@ -132,22 +135,22 @@ export async function runHttpScreenExample(
   const invalidMixed = await postScreen(baseUrl, invalidMixedBody, { limit: 2, apiKey });
   assert.equal(invalidMixed.status, 400);
   assert.equal(invalidMixed.payload.code, "invalid_parameter");
-  assert.equal(invalidMixed.creditsCharged, "0");
+  assertNotCharged(invalidMixed.creditsCharged);
 
   const invalidDepth = await postScreen(baseUrl, invalidDepthBody, { limit: 2, apiKey });
   assert.equal(invalidDepth.status, 400);
   assert.equal(invalidDepth.payload.code, "invalid_parameter");
-  assert.equal(invalidDepth.creditsCharged, "0");
+  assertNotCharged(invalidDepth.creditsCharged);
 
   const invalidDuplicate = await postScreen(baseUrl, invalidDuplicateBody, { limit: 2, apiKey });
   assert.equal(invalidDuplicate.status, 400);
   assert.equal(invalidDuplicate.payload.code, "invalid_parameter");
-  assert.equal(invalidDuplicate.creditsCharged, "0");
+  assertNotCharged(invalidDuplicate.creditsCharged);
 
   const invalidPin = await postScreen(baseUrl, invalidPinBody, { limit: 2, apiKey });
   assert.equal(invalidPin.status, 400);
   assert.equal(invalidPin.payload.code, "invalid_parameter");
-  assert.equal(invalidPin.creditsCharged, "0");
+  assertNotCharged(invalidPin.creditsCharged);
 
   const orRows = mixedOrPages.flatMap((page) => page.data);
   const row02 = orRows.find((row) => row.company.ticker === "SYN2");

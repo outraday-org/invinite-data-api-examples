@@ -39,7 +39,7 @@ def post_raw_screen(base_url: str, body: dict[str, Any], api_key: str) -> tuple[
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with urllib.request.urlopen(req, timeout=30) as resp:
             return resp.status, resp.headers.get("X-Credits-Charged"), json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as err:
         with err:
@@ -114,7 +114,7 @@ def run_py_screen_example(
                 assert problem is not None and problem.status == 400
                 assert problem.code == "cursor_mismatch"
                 headers = {k.lower(): v for k, v in (exc.headers or {}).items()}
-                assert headers.get("x-credits-charged") == "0"
+                assert headers.get("x-credits-charged") in (None, "0"), "a refused request is never charged"
                 cursor_pin_change_code = problem.code
             else:
                 raise AssertionError("Expected cursor reuse after pin change to fail with HTTP 400 cursor_mismatch")
@@ -136,7 +136,7 @@ def run_py_screen_example(
 
         depth_status, depth_credits, depth_problem = post_raw_screen(base_url, invalid_depth_body, api_key)
         assert depth_status == 400, f"expected 400, got {depth_status}"
-        assert depth_credits == "0", f"expected 0 credits, got {depth_credits}"
+        assert depth_credits in (None, "0"), f"a refused request is never charged, got {depth_credits}"
         assert depth_problem.get("code") == "invalid_parameter"
 
         # 8. Invalid mixed (filters + where): both keys stay on the wire -> HTTP 400 invalid_parameter.
@@ -151,7 +151,7 @@ def run_py_screen_example(
             assert problem is not None and problem.status == 400
             assert problem.code == "invalid_parameter"
             headers = {k.lower(): v for k, v in (exc.headers or {}).items()}
-            assert headers.get("x-credits-charged") == "0"
+            assert headers.get("x-credits-charged") in (None, "0"), "a refused request is never charged"
             invalid_mixed_http_code = problem.code
         else:
             raise AssertionError("Expected mixed filters + where to fail with HTTP 400")
@@ -168,7 +168,7 @@ def run_py_screen_example(
             assert problem is not None and problem.status == 400
             assert problem.code == "invalid_parameter"
             headers = {k.lower(): v for k, v in (exc.headers or {}).items()}
-            assert headers.get("x-credits-charged") == "0"
+            assert headers.get("x-credits-charged") in (None, "0"), "a refused request is never charged"
             invalid_duplicate_http_code = problem.code
         else:
             raise AssertionError("Expected effective duplicate projection to fail with HTTP 400")
@@ -183,7 +183,7 @@ def run_py_screen_example(
 
         pin_status, pin_credits, pin_problem = post_raw_screen(base_url, invalid_pin_body, api_key)
         assert pin_status == 400, f"expected 400, got {pin_status}"
-        assert pin_credits == "0", f"expected 0 credits, got {pin_credits}"
+        assert pin_credits in (None, "0"), f"a refused request is never charged, got {pin_credits}"
         assert pin_problem.get("code") == "invalid_parameter"
 
     for page in [*grouped_pages, mixed_and_page, *mixed_or_pages]:
