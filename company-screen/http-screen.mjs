@@ -119,7 +119,7 @@ export async function runHttpScreenExample(
     cursorPinChangeCode = mismatch.payload.code;
   }
 
-  // 6. Mixed-period GET /v1/metrics/matrix comparison (three revenue selectors + colon-bearing quarterly YoY).
+  // 6. Mixed-period GET /v1/metrics/matrix comparison (one metric on two pinned periods and the default).
   const matrixRes = await getMatrix(baseUrl, {
     company: matrixCompanies,
     basis: "ttm",

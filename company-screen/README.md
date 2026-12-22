@@ -21,7 +21,7 @@ with synthetic records; opt-in live runs print `"mode": "live"`.
 | [`fixtures/invalid-mixed.json`](fixtures/invalid-mixed.json) | Invalid request combining `filters` and `where` (HTTP 400 `invalid_parameter`, 0 credits). Mixed periods do not allow combining `filters` and `where`. |
 | [`fixtures/invalid-depth.json`](fixtures/invalid-depth.json) | Invalid depth-4 `where` tree (rejected locally by both SDKs and HTTP 400 `invalid_parameter` over raw HTTP). |
 | [`fixtures/invalid-duplicate-effective.json`](fixtures/invalid-duplicate-effective.json) | Invalid mixed request projecting the same effective `(field, basis)` twice (`{ field: "is_total_revenue", basis: "ttm" }` plus bare `"is_total_revenue"` under `basis: "ttm"`; HTTP 400 `invalid_parameter`, 0 credits). |
-| [`fixtures/invalid-unrecognized-pin.json`](fixtures/invalid-unrecognized-pin.json) | Invalid mixed request using `"default"` as a wire pin basis (rejected locally by the Python SDK and rejected with HTTP 400 `invalid_parameter`, 0 credits over HTTP and the TypeScript SDK). |
+| [`fixtures/invalid-unrecognized-pin.json`](fixtures/invalid-unrecognized-pin.json) | Invalid mixed request using `"default"` as a wire pin basis (the `20.0.0` TypeScript and Python SDKs reject it locally; over HTTP it answers 400 `invalid_parameter` with 0 credits). |
 
 ## Mixed-period key rules
 
@@ -40,7 +40,7 @@ with synthetic records; opt-in live runs print `"mode": "live"`.
 > **Candidate `20.0.0` note:** `package.json` (`^20.0.0`) and `requirements.txt` (`>=20.0.0,<21.0.0`)
 > are pinned to the `20.0.0` release line and are only updated when the owner authorizes a release.
 > Offline candidate verification uses the local Task 5 TypeScript tarball (`../invinite-data-api/sdks/data/typescript`)
-> and Python wheel (`../invinite-data-api/sdks/data/python/dist/invinite_data_api-0.0.0-py3-none-any.whl`)
+> and Python wheel (`../invinite-data-api/sdks/data/python/dist/invinite_data_api-*-py3-none-any.whl`)
 > installed into gitignored `node_modules/` and `.venv/`.
 
 ## Run offline (default, local stub)
