@@ -1,4 +1,4 @@
-"""Python SDK (`invinite-data-api`) Company Screen example.
+"""Python SDK (`invinite-data-api`) Company Screen & Matrix example.
 
 Runs against the local offline stub by default (no API key, no production fallback).
 Pass --live with INVINITE_DATA_API_KEY only when explicitly authorized; live runs are
@@ -6,6 +6,7 @@ capped at MAX_PAGES = 2.
 """
 from __future__ import annotations
 
+import copy
 import json
 import os
 import subprocess
@@ -50,15 +51,21 @@ def run_py_screen_example(
     *,
     api_key: str = "invd_local_stub",
     max_pages: int = MAX_PAGES,
+    matrix_companies: str = "SYN1,SYN2,SYN3,SYN4",
 ) -> dict[str, Any]:
     grouped_body = load_fixture("grouped-where.json")
     flat_body = load_fixture("flat-and.json")
+    mixed_and_body = load_fixture("mixed-and.json")
+    mixed_or_body = load_fixture("mixed-or.json")
     invalid_mixed_body = load_fixture("invalid-mixed.json")
     invalid_depth_body = load_fixture("invalid-depth.json")
+    invalid_duplicate_body = load_fixture("invalid-duplicate-effective.json")
+    invalid_pin_body = load_fixture("invalid-unrecognized-pin.json")
 
     config = sdk.Configuration(host=base_url, access_token=api_key)
     with sdk.ApiClient(config) as client:
         screen = sdk.ScreenApi(client)
+        metrics = sdk.MetricsApi(client)
 
         # 1. Canonical grouped `where` across 2 pages (same body, limit + cursor in query).
         grouped_req = sdk.ScreenCompaniesRequest.from_dict(grouped_body)
@@ -75,7 +82,51 @@ def run_py_screen_example(
         flat_req = sdk.ScreenCompaniesRequest.from_dict(flat_body)
         flat_page = screen.screen_companies(screen_companies_request=flat_req, limit=2)
 
-        # 3. Invalid depth-4: SDK rejects locally (ValueError). Exercise HTTP 400 separately.
+        # 3. Mixed-period AND screen (single page: company 01 only).
+        mixed_and_req = sdk.ScreenCompaniesRequest.from_dict(mixed_and_body)
+        mixed_and_page = screen.screen_companies(screen_companies_request=mixed_and_req, limit=2)
+
+        # 4. Mixed-period OR screen (two pages with identical POST body: 01, 02 then 03).
+        mixed_or_req = sdk.ScreenCompaniesRequest.from_dict(mixed_or_body)
+        mixed_or_pages = list(
+            iterate_pages(
+                screen.screen_companies,
+                screen_companies_request=mixed_or_req,
+                limit=2,
+                max_pages=max_pages,
+            )
+        )
+
+        # 5. Reusing the OR page-2 cursor after changing a pin must fail with HTTP 400 cursor_mismatch (0 credits).
+        cursor_pin_change_code: str | None = None
+        page1_cursor = mixed_or_pages[0].next_cursor if mixed_or_pages else None
+        if isinstance(page1_cursor, str):
+            mutated_or = copy.deepcopy(mixed_or_body)
+            mutated_or["sort"] = {"field": "is_total_revenue", "basis": "ttm", "direction": "desc"}
+            try:
+                screen.screen_companies(
+                    screen_companies_request=sdk.ScreenCompaniesRequest.from_dict(mutated_or),
+                    limit=2,
+                    cursor=page1_cursor,
+                )
+            except sdk.ApiException as exc:
+                problem = as_api_error(exc)
+                assert problem is not None and problem.status == 400
+                assert problem.code == "cursor_mismatch"
+                headers = {k.lower(): v for k, v in (exc.headers or {}).items()}
+                assert headers.get("x-credits-charged") == "0"
+                cursor_pin_change_code = problem.code
+            else:
+                raise AssertionError("Expected cursor reuse after pin change to fail with HTTP 400 cursor_mismatch")
+
+        # 6. Mixed-period GET /v1/metrics/matrix comparison via MetricsApi.
+        matrix_page = metrics.list_metrics_matrix(
+            company=matrix_companies,
+            basis="ttm",
+            metrics="is_total_revenue@annual,is_total_revenue@quarterly,is_total_revenue",
+        )
+
+        # 7. Invalid depth-4: SDK rejects locally (ValueError). Exercise HTTP 400 separately.
         invalid_depth_rejected_locally = False
         try:
             sdk.ScreenCompaniesRequest.from_dict(invalid_depth_body)
@@ -88,7 +139,7 @@ def run_py_screen_example(
         assert depth_credits == "0", f"expected 0 credits, got {depth_credits}"
         assert depth_problem.get("code") == "invalid_parameter"
 
-        # 4. Invalid mixed (filters + where): both keys stay on the wire -> HTTP 400 invalid_parameter.
+        # 8. Invalid mixed (filters + where): both keys stay on the wire -> HTTP 400 invalid_parameter.
         invalid_mixed_http_code = ""
         try:
             screen.screen_companies(
@@ -105,21 +156,67 @@ def run_py_screen_example(
         else:
             raise AssertionError("Expected mixed filters + where to fail with HTTP 400")
 
-    for page in grouped_pages:
+        # 9. Effective duplicate projection on mixed request -> HTTP 400 invalid_parameter (0 credits).
+        invalid_duplicate_http_code = ""
+        try:
+            screen.screen_companies(
+                screen_companies_request=sdk.ScreenCompaniesRequest.from_dict(invalid_duplicate_body),
+                limit=2,
+            )
+        except sdk.ApiException as exc:
+            problem = as_api_error(exc)
+            assert problem is not None and problem.status == 400
+            assert problem.code == "invalid_parameter"
+            headers = {k.lower(): v for k, v in (exc.headers or {}).items()}
+            assert headers.get("x-credits-charged") == "0"
+            invalid_duplicate_http_code = problem.code
+        else:
+            raise AssertionError("Expected effective duplicate projection to fail with HTTP 400")
+
+        # 10. Unrecognized pin basis ("default"): rejected locally by Python SDK and via raw HTTP 400 (0 credits).
+        invalid_pin_rejected_locally = False
+        try:
+            sdk.ScreenCompaniesRequest.from_dict(invalid_pin_body)
+        except ValueError:
+            invalid_pin_rejected_locally = True
+        assert invalid_pin_rejected_locally, "Python SDK must reject unrecognized basis 'default' locally"
+
+        pin_status, pin_credits, pin_problem = post_raw_screen(base_url, invalid_pin_body, api_key)
+        assert pin_status == 400, f"expected 400, got {pin_status}"
+        assert pin_credits == "0", f"expected 0 credits, got {pin_credits}"
+        assert pin_problem.get("code") == "invalid_parameter"
+
+    for page in [*grouped_pages, mixed_and_page, *mixed_or_pages]:
         for row in page.data:
             assert row.exchange, "Screen rows must carry a listed exchange"
             assert row.company.ticker, "Screen rows must carry a listed ticker"
 
     first_flags = grouped_pages[0].data[0].value_flags if grouped_pages and grouped_pages[0].data else None
+    or_rows = [row for page in mixed_or_pages for row in page.data]
+    row02 = next((row for row in or_rows if row.company.ticker == "SYN2"), None)
+    row03 = next((row for row in or_rows if row.company.ticker == "SYN3"), None)
+
     return {
         "groupedPageCount": len(grouped_pages),
         "groupedTickers": [row.company.ticker or row.company.cik for page in grouped_pages for row in page.data],
         "terminalHasMore": grouped_pages[-1].has_more if grouped_pages else None,
         "flatTickers": [row.company.ticker or row.company.cik for row in flat_page.data],
         "firstRowValueFlags": first_flags,
+        "mixedAndTickers": [row.company.ticker or row.company.cik for row in mixed_and_page.data],
+        "mixedOrPageCount": len(mixed_or_pages),
+        "mixedOrTickers": [row.company.ticker or row.company.cik for row in or_rows],
+        "mixedOrTerminalHasMore": mixed_or_pages[-1].has_more if mixed_or_pages else None,
+        "row02QuarterEnd": row02.period_ends.quarterly if row02 and row02.period_ends else None,
+        "row02HasQuarterlyRevenue": ("is_total_revenue@quarterly" in row02.values) if row02 else None,
+        "row03Margin": row03.values.get("ratio_net_margin_pct") if row03 else None,
+        "cursorPinChangeCode": cursor_pin_change_code,
+        "matrixTickers": [row.company.ticker or row.company.cik for row in matrix_page.data],
         "invalidDepthRejectedLocally": invalid_depth_rejected_locally,
         "invalidDepthHttpCode": depth_problem["code"],
         "invalidMixedHttpCode": invalid_mixed_http_code,
+        "invalidDuplicateHttpCode": invalid_duplicate_http_code,
+        "invalidPinRejectedLocally": invalid_pin_rejected_locally,
+        "invalidPinHttpCode": pin_problem["code"],
     }
 
 
@@ -146,7 +243,12 @@ def main() -> None:
         if not api_key:
             print("Error: --live requires INVINITE_DATA_API_KEY (no key fallback).", file=sys.stderr)
             sys.exit(1)
-        summary = run_py_screen_example(base_url, api_key=api_key, max_pages=MAX_PAGES)
+        summary = run_py_screen_example(
+            base_url,
+            api_key=api_key,
+            max_pages=MAX_PAGES,
+            matrix_companies="AAPL,MSFT",
+        )
         print(json.dumps({"mode": "live", **summary}, indent=2))
         return
 

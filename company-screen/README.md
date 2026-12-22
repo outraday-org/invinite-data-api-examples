@@ -1,26 +1,47 @@
-# Company Screen (grouped `where`, flat-AND comparison, and paging)
+# Company Screen & Matrix (grouped `where`, mixed periods, flat-AND comparison, and paging)
 
-A self-contained, offline-by-default recipe for `POST /v1/screen` across plain HTTP,
-TypeScript (`@invinite-org/data-api-client`) and Python (`invinite-data-api`).
+A self-contained, offline-by-default recipe for `POST /v1/screen` and `GET /v1/metrics/matrix`
+across plain HTTP, TypeScript (`@invinite-org/data-api-client`) and Python (`invinite-data-api`).
 
 Every runner starts a local `127.0.0.1` stub (`stub-server.mjs`) by default — no API key
-is required and there is no fallback to production.
+is required and there is no fallback to production. Offline runs print `"mode": "stub"`
+with synthetic records; opt-in live runs print `"mode": "live"`.
 
 ## Fixtures
 
 | File | Purpose |
 | --- | --- |
-| [`fixtures/grouped-where.json`](fixtures/grouped-where.json) | Canonical Task 1 grouped `where` query (`and` + nested `or` on the `ttm` rail; percentages are percentage points). |
-| [`fixtures/flat-and.json`](fixtures/flat-and.json) | Separately labeled legacy flat-AND (`filters`) comparison: every filter must match, so it is revenue AND net margin only — it cannot express the grouped query's `net margin OR revenue growth` branch. |
-| [`fixtures/invalid-mixed.json`](fixtures/invalid-mixed.json) | Invalid request combining `filters` and `where` (HTTP 400 `invalid_parameter`, 0 credits). |
-| [`fixtures/invalid-depth.json`](fixtures/invalid-depth.json) | Invalid depth-4 `where` tree (rejected locally by both SDKs and rejected with HTTP 400 `invalid_parameter` over raw HTTP). |
+| [`fixtures/grouped-where.json`](fixtures/grouped-where.json) | Single-period grouped `where` query (`and` + nested `or` on `ttm`; percentages are percentage points). |
+| [`fixtures/flat-and.json`](fixtures/flat-and.json) | Separately labeled legacy flat-AND (`filters`) comparison: every filter must match. |
+| [`fixtures/mixed-and.json`](fixtures/mixed-and.json) | Mixed-period AND screen: annual revenue > $10B, quarterly `growth_total_revenue:yoy` > 20 points, TTM net margin > 15 points; three revenue columns side by side sorted on annual revenue desc. |
+| [`fixtures/mixed-and.expected.json`](fixtures/mixed-and.expected.json) | Synthetic offline stub response for `mixed-and.json` (`SYN1` only; `default_basis`, `period_ends`, three distinct revenue values and `value_flags`). |
+| [`fixtures/mixed-or.json`](fixtures/mixed-or.json) | Mixed-period OR paging control: same three leaves under `or` plus bare `ratio_net_margin_pct` column. |
+| [`fixtures/mixed-or.expected.json`](fixtures/mixed-or.expected.json) | Two-page synthetic stub response (`limit=2`): Page 1 yields `SYN1` and `SYN2` (`period_ends.quarterly: null`, absent quarterly value); Page 2 yields `SYN3` (`ratio_net_margin_pct: 0` retained); `SYN4` is excluded by the 18-month Screen age limit. |
+| [`fixtures/mixed-matrix.expected.json`](fixtures/mixed-matrix.expected.json) | Synthetic offline stub response for `GET /v1/metrics/matrix` across `SYN1..SYN4` (`SYN4` retains its stale `2024-01-31` quarterly period in Matrix). |
+| [`fixtures/invalid-mixed.json`](fixtures/invalid-mixed.json) | Invalid request combining `filters` and `where` (HTTP 400 `invalid_parameter`, 0 credits). Mixed periods do not allow combining `filters` and `where`. |
+| [`fixtures/invalid-depth.json`](fixtures/invalid-depth.json) | Invalid depth-4 `where` tree (rejected locally by both SDKs and HTTP 400 `invalid_parameter` over raw HTTP). |
+| [`fixtures/invalid-duplicate-effective.json`](fixtures/invalid-duplicate-effective.json) | Invalid mixed request projecting the same effective `(field, basis)` twice (`{ field: "is_total_revenue", basis: "ttm" }` plus bare `"is_total_revenue"` under `basis: "ttm"`; HTTP 400 `invalid_parameter`, 0 credits). |
+| [`fixtures/invalid-unrecognized-pin.json`](fixtures/invalid-unrecognized-pin.json) | Invalid mixed request using `"default"` as a wire pin basis (rejected locally by the Python SDK and rejected with HTTP 400 `invalid_parameter`, 0 credits over HTTP and the TypeScript SDK). |
+
+## Mixed-period key rules
+
+- **Points vs fractions**: Screen and Matrix express percentages and growth in **percentage points**
+  (`20` means `20%`, matching `0.2` in Sheets `=DATA.SCREEN(...)` and `0.20` from `/v1/metrics` growth).
+- **Colon-bearing keys with period pins**: in `POST /v1/screen`, pass `{ "field": "growth_total_revenue:yoy", "basis": "quarterly", ... }`
+  as JSON objects; in `GET /v1/metrics/matrix`, append `@basis` to the metric key (`growth_total_revenue:yoy@quarterly`) and encode via `URLSearchParams` / SDK parameters.
+- **Query-only paging controls**: always send `limit` and `cursor` in the query string, never inside the JSON body. Replay the **exact same POST body** on Page 2; changing any period pin invalidates the cursor (`400 cursor_mismatch`, 0 credits).
+- **Exact GET Matrix shape**:
+  ```text
+  /v1/metrics/matrix?company=AAPL,MSFT&basis=ttm&metrics=is_total_revenue@annual,is_total_revenue@quarterly,is_total_revenue
+  ```
 
 ## SDK version pinning
 
 > **Candidate `20.0.0` note:** `package.json` (`^20.0.0`) and `requirements.txt` (`>=20.0.0,<21.0.0`)
-> target the `20.0.0` canonical formula-proof major. Offline validation uses the local candidate
-> npm tarball and Python wheel (no unresolved registry lockfile is committed); registry installation
-> is verified once `20.0.0` is published.
+> are pinned to the `20.0.0` release line and are only updated when the owner authorizes a release.
+> Offline candidate verification uses the local Task 5 TypeScript tarball (`../invinite-data-api/sdks/data/typescript`)
+> and Python wheel (`../invinite-data-api/sdks/data/python/dist/invinite_data_api-0.0.0-py3-none-any.whl`)
+> installed into gitignored `node_modules/` and `.venv/`.
 
 ## Run offline (default, local stub)
 
@@ -28,7 +49,6 @@ is required and there is no fallback to production.
 
 ```bash
 cd company-screen
-pnpm install
 pnpm run run:http
 pnpm run run:ts
 pnpm test
@@ -38,8 +58,6 @@ pnpm test
 
 ```bash
 cd company-screen
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
 .venv/bin/python py_screen.py
 .venv/bin/python -m unittest discover -s test -v
 ```
@@ -47,23 +65,16 @@ python3 -m venv .venv
 ## What is verified
 
 1. `POST /v1/screen` sends `limit` and `cursor` in the query string, never inside the JSON body.
-2. Page 2 replays the exact same canonical grouped `where` body as Page 1 with `cursor=<next_cursor>`,
-   stopping at the terminal page (`has_more: false`).
-3. Emitted wire bodies are compared, not just TypeScript/Pydantic type signatures: HTTP and TypeScript
-   send `fixtures/grouped-where.json` / `fixtures/flat-and.json` byte-for-byte as parsed JSON; the Python
-   SDK sends the same keys plus the two schema defaults it serializes (`include_delisted: false`,
-   `max_period_age_months: 18`), which equal the server defaults and do not change the result.
-4. `invalid-depth.json` is rejected locally by both SDKs and returns HTTP 400 `invalid_parameter`
-   with `X-Credits-Charged: 0` over raw HTTP; `invalid-mixed.json` preserves both keys on the wire
-   and returns HTTP 400 `invalid_parameter` with `X-Credits-Charged: 0`.
+2. Page 2 replays the exact same POST body as Page 1 with `cursor=<next_cursor>`, stopping at the terminal page (`has_more: false`); changing any pin while reusing a cursor fails with `400 cursor_mismatch` and `X-Credits-Charged: 0`.
+3. Emitted wire bodies and decoded Matrix query strings are compared across HTTP, TypeScript SDK, and Python SDK (not just type signatures); every leaf, column, and sort pin is asserted on the wire so a dropped override fails the suite.
+4. Mixed-period rows preserve `default_basis`, `period_ends` (`null` for unavailable bases), absent missing numeric values, real `0` values, and `field@basis` keys in `values` and `value_flags`.
+5. Invalid fixtures (`invalid-mixed`, `invalid-depth`, `invalid-duplicate-effective`, `invalid-unrecognized-pin`) return HTTP 400 `invalid_parameter` with `X-Credits-Charged: 0`; both SDKs reject depth-4 trees locally, and the invalid pin is sent over raw HTTP so local SDK rejection cannot hide the server response.
 
 ## Opt-in live run (authorized only, capped at 2 pages)
 
 Never run live calls without explicit authorization. The runners read only the shell environment
 (`.env.example` lists the two variables; nothing loads a `.env` file): export `INVINITE_DATA_API_KEY`
-(and optionally `INVINITE_DATA_API_BASE_URL`) and pass `--live`. One live run per language sends two
-grouped pages and one flat page (3 × 5 base credits) plus the two invalid requests, which are refused
-with `400` before any charge:
+(and optionally `INVINITE_DATA_API_BASE_URL`) and pass `--live`:
 
 ```bash
 INVINITE_DATA_API_KEY=... node http-screen.mjs --live

@@ -1,17 +1,36 @@
 /**
- * Local offline HTTP stub for `POST /v1/screen`.
+ * Local offline HTTP stub for `POST /v1/screen` and `GET /v1/metrics/matrix`.
  *
  * Binds strictly to 127.0.0.1 on an ephemeral port (or STUB_PORT), requires no API key,
- * and never falls back to production. Captures emitted requests so HTTP, TypeScript and
- * Python clients can assert exact wire bodies and query parameters.
+ * and never falls back to production. Validates period overrides, effective duplicates,
+ * unrecognized pins, and cursor-to-body binding, and captures emitted requests so HTTP,
+ * TypeScript and Python clients can assert exact wire bodies and decoded query parameters.
  */
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
 
 const MAX_GROUP_DEPTH = 3;
 const MAX_LEAVES = 20;
+const VALID_BASES = new Set(["annual", "quarterly", "ttm"]);
+const VALID_DIRECTIONS = new Set(["asc", "desc"]);
+const BASIS_ORDER = ["annual", "quarterly", "ttm"];
 
-const PAGE_1_ROWS = [
+const IDENTITY_FIELDS = new Set([
+  "country_code",
+  "state",
+  "city",
+  "category",
+  "sector",
+  "industry",
+  "exchange",
+  "sic",
+  "fiscal_year_end",
+  "is_spac",
+  "list_date",
+  "short_interest_as_of",
+]);
+
+const PLAIN_ROWS = [
   {
     company: { cik: "0000320193", ticker: "AAPL" },
     name: "Apple Inc.",
@@ -49,9 +68,7 @@ const PAGE_1_ROWS = [
       "growth_total_revenue:yoy": 15.2,
     },
   },
-];
 
-const PAGE_2_ROWS = [
   {
     company: { cik: "0001045810", ticker: "NVDA" },
     name: "NVIDIA Corporation",
@@ -70,6 +87,79 @@ const PAGE_2_ROWS = [
   },
 ];
 
+// Synthetic regression companies from mixed-period-screening/README.md (not production records).
+const SYNTHETIC_COMPANIES = {
+  SYN1: {
+    company: { cik: "0000000001", ticker: "SYN1" },
+    name: "Synthetic Alpha Corp",
+    exchange: "NASDAQ",
+    sector: "Technology",
+    industry: "Software",
+    currency: "USD",
+    has_preliminary: false,
+    period_ends: { annual: "2026-01-31", quarterly: "2026-10-31", ttm: "2026-10-31" },
+    values: {
+      annual: { is_total_revenue: 12000000000, ratio_net_margin_pct: 17, "growth_total_revenue:yoy": 14 },
+      quarterly: { is_total_revenue: 3100000000, ratio_net_margin_pct: 19, "growth_total_revenue:yoy": 24 },
+      ttm: { is_total_revenue: 12500000000, ratio_net_margin_pct: 18, "growth_total_revenue:yoy": 16 },
+    },
+    value_flags: {
+      annual: { is_total_revenue: ["quality_reported"] },
+      quarterly: { is_total_revenue: ["quality_estimated"] },
+      ttm: { is_total_revenue: ["quality_calculated"] },
+    },
+  },
+  SYN2: {
+    company: { cik: "0000000002", ticker: "SYN2" },
+    name: "Synthetic Beta Inc",
+    exchange: "NYSE",
+    sector: "Industrials",
+    industry: "Machinery",
+    currency: "USD",
+    has_preliminary: false,
+    period_ends: { annual: "2026-01-31", quarterly: null, ttm: "2026-10-31" },
+    values: {
+      annual: { is_total_revenue: 11000000000, ratio_net_margin_pct: 15 },
+      quarterly: {},
+      ttm: { is_total_revenue: 11600000000, ratio_net_margin_pct: 16 },
+    },
+    value_flags: {},
+  },
+  SYN3: {
+    company: { cik: "0000000003", ticker: "SYN3" },
+    name: "Synthetic Gamma Ltd",
+    exchange: "NASDAQ",
+    sector: "Healthcare",
+    industry: "Diagnostics",
+    currency: "USD",
+    has_preliminary: false,
+    period_ends: { annual: "2026-01-31", quarterly: "2026-10-31", ttm: "2026-10-31" },
+    values: {
+      annual: { is_total_revenue: 9000000000, ratio_net_margin_pct: 2, "growth_total_revenue:yoy": 8 },
+      quarterly: { is_total_revenue: 4000000000, ratio_net_margin_pct: 1, "growth_total_revenue:yoy": 30 },
+      ttm: { is_total_revenue: 15000000000, ratio_net_margin_pct: 0, "growth_total_revenue:yoy": 12 },
+    },
+    value_flags: {},
+  },
+  SYN4: {
+    company: { cik: "0000000004", ticker: "SYN4" },
+    name: "Synthetic Delta Stale Co",
+    exchange: "NYSE",
+    sector: "Materials",
+    industry: "Chemicals",
+    currency: "USD",
+    has_preliminary: false,
+    // Stale quarterly period (2024-01-31): excluded by Screen 18-month age limit, retained by Matrix.
+    period_ends: { annual: null, quarterly: "2024-01-31", ttm: null },
+    values: {
+      annual: {},
+      quarterly: { is_total_revenue: 14000000000, "growth_total_revenue:yoy": 45 },
+      ttm: {},
+    },
+    value_flags: {},
+  },
+};
+
 const REGISTRATION_ONLY_FIELDS = new Set([
   "offering_id",
   "ipo_status",
@@ -83,7 +173,22 @@ const REGISTRATION_ONLY_PARAMS = new Set([
   "subject_type",
 ]);
 
-function validateWhereTree(node, depth = 1, state = { leaves: 0 }) {
+function validateLeafBasis(leaf, state) {
+  if (!Object.hasOwn(leaf, "basis") || leaf.basis === undefined) {
+    return null;
+  }
+  if (typeof leaf.basis !== "string" || !VALID_BASES.has(leaf.basis)) {
+    return `Unrecognized filter basis '${String(leaf.basis)}'. Expected one of: annual, quarterly, ttm.`;
+  }
+  if (IDENTITY_FIELDS.has(leaf.field)) {
+    return `Identity field '${leaf.field}' cannot carry a period basis pin.`;
+  }
+  state.hasPin = true;
+  state.usedBases.add(leaf.basis);
+  return null;
+}
+
+function validateWhereTree(node, depth = 1, state = { leaves: 0, hasPin: false, usedBases: new Set() }) {
   if (typeof node !== "object" || node === null || Array.isArray(node)) {
     return "where must be an object with a single 'and' or 'or' key.";
   }
@@ -110,6 +215,11 @@ function validateWhereTree(node, depth = 1, state = { leaves: 0 }) {
     } else if (REGISTRATION_ONLY_FIELDS.has(child.field)) {
       return `Registration-only field '${child.field}' is never eligible for Company Screen.`;
     } else {
+      const basisError = validateLeafBasis(child, state);
+      if (basisError) return basisError;
+      if (!Object.hasOwn(child, "basis") && !IDENTITY_FIELDS.has(child.field)) {
+        state.usesDefault = true;
+      }
       state.leaves += 1;
       if (state.leaves > MAX_LEAVES) {
         return `where exceeds maximum of ${MAX_LEAVES} filter predicates in total.`;
@@ -121,41 +231,484 @@ function validateWhereTree(node, depth = 1, state = { leaves: 0 }) {
 
 function validateScreenBody(body) {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    return { code: "invalid_parameter", param: "body", detail: "Request body must be a JSON object." };
+    return { error: { code: "invalid_parameter", param: "body", detail: "Request body must be a JSON object." } };
   }
   for (const key of Object.keys(body)) {
     if (REGISTRATION_ONLY_PARAMS.has(key)) {
-      return { code: "invalid_parameter", param: key, detail: "Registration-only subjects cannot enter Company Screen." };
+      return { error: { code: "invalid_parameter", param: key, detail: "Registration-only subjects cannot enter Company Screen." } };
     }
   }
   if (Object.hasOwn(body, "limit") || Object.hasOwn(body, "cursor")) {
-    return { code: "invalid_parameter", param: "body", detail: "Send limit and cursor as query parameters, not inside the JSON body." };
+    return {
+      error: {
+        code: "invalid_parameter",
+        param: "body",
+        detail: "Send limit and cursor as query parameters, not inside the JSON body.",
+      },
+    };
   }
+
+  const defaultBasis = body.basis === undefined ? "ttm" : body.basis;
+  if (typeof defaultBasis !== "string" || !VALID_BASES.has(defaultBasis)) {
+    return {
+      error: {
+        code: "invalid_parameter",
+        param: "basis",
+        detail: `Unrecognized top-level basis '${String(defaultBasis)}'. Expected one of: annual, quarterly, ttm.`,
+      },
+    };
+  }
+
   const hasFilters = Object.hasOwn(body, "filters");
   const hasWhere = Object.hasOwn(body, "where");
   if (hasFilters && hasWhere) {
-    return { code: "invalid_parameter", param: "where", detail: "Send either 'filters' or 'where', never both." };
+    return { error: { code: "invalid_parameter", param: "where", detail: "Send either 'filters' or 'where', never both." } };
   }
   if (!hasFilters && !hasWhere) {
-    return { code: "invalid_parameter", param: "where", detail: "Send either 'filters' or 'where'." };
+    return { error: { code: "invalid_parameter", param: "where", detail: "Send either 'filters' or 'where'." } };
   }
+
+  const state = { leaves: 0, hasPin: false, usesDefault: false, usedBases: new Set() };
+
   if (hasWhere) {
-    const whereError = validateWhereTree(body.where, 1);
+    const whereError = validateWhereTree(body.where, 1, state);
     if (whereError) {
-      return { code: "invalid_parameter", param: "where", detail: whereError };
+      return { error: { code: "invalid_parameter", param: "where", detail: whereError } };
     }
   }
   if (hasFilters) {
     if (!Array.isArray(body.filters) || body.filters.length === 0) {
-      return { code: "invalid_parameter", param: "filters", detail: "filters must be a non-empty array." };
+      return { error: { code: "invalid_parameter", param: "filters", detail: "filters must be a non-empty array." } };
     }
     for (const f of body.filters) {
-      if (f && typeof f === "object" && REGISTRATION_ONLY_FIELDS.has(f.field)) {
-        return { code: "invalid_parameter", param: "filters", detail: `Registration-only field '${f.field}' is never eligible for Company Screen.` };
+      if (!f || typeof f !== "object" || typeof f.field !== "string" || typeof f.op !== "string") {
+        return { error: { code: "invalid_parameter", param: "filters", detail: "Each filter must specify string 'field' and 'op'." } };
+      }
+      if (REGISTRATION_ONLY_FIELDS.has(f.field)) {
+        return {
+          error: {
+            code: "invalid_parameter",
+            param: "filters",
+            detail: `Registration-only field '${f.field}' is never eligible for Company Screen.`,
+          },
+        };
+      }
+      const basisError = validateLeafBasis(f, state);
+      if (basisError) {
+        return { error: { code: "invalid_parameter", param: "filters", detail: basisError } };
+      }
+      if (!Object.hasOwn(f, "basis") && !IDENTITY_FIELDS.has(f.field)) {
+        state.usesDefault = true;
       }
     }
   }
-  return null;
+
+  const resolvedColumns = [];
+  if (Object.hasOwn(body, "columns") && body.columns !== undefined) {
+    if (!Array.isArray(body.columns)) {
+      return { error: { code: "invalid_parameter", param: "columns", detail: "columns must be an array." } };
+    }
+    for (const col of body.columns) {
+      if (typeof col === "string" && col.length > 0) {
+        if (REGISTRATION_ONLY_FIELDS.has(col)) {
+          return {
+            error: {
+              code: "invalid_parameter",
+              param: "columns",
+              detail: `Registration-only field '${col}' is never eligible for Company Screen.`,
+            },
+          };
+        }
+        const isIdentity = IDENTITY_FIELDS.has(col);
+        if (!isIdentity) state.usesDefault = true;
+        resolvedColumns.push({
+          field: col,
+          pinned: false,
+          effectiveBasis: isIdentity ? null : defaultBasis,
+          outputKey: col,
+        });
+      } else if (typeof col === "object" && col !== null && !Array.isArray(col)) {
+        const keys = Object.keys(col);
+        if (keys.length !== 2 || typeof col.field !== "string" || col.field.length === 0 || typeof col.basis !== "string") {
+          return {
+            error: {
+              code: "invalid_parameter",
+              param: "columns",
+              detail: "Pinned columns must be { field, basis } objects with no extra keys.",
+            },
+          };
+        }
+        if (!VALID_BASES.has(col.basis)) {
+          return {
+            error: {
+              code: "invalid_parameter",
+              param: "columns",
+              detail: `Unrecognized column pin basis '${col.basis}'. Expected one of: annual, quarterly, ttm.`,
+            },
+          };
+        }
+        if (IDENTITY_FIELDS.has(col.field)) {
+          return {
+            error: {
+              code: "invalid_parameter",
+              param: "columns",
+              detail: `Identity field '${col.field}' cannot carry a period basis pin.`,
+            },
+          };
+        }
+        state.hasPin = true;
+        state.usedBases.add(col.basis);
+        resolvedColumns.push({
+          field: col.field,
+          pinned: true,
+          effectiveBasis: col.basis,
+          outputKey: `${col.field}@${col.basis}`,
+        });
+      } else {
+        return {
+          error: {
+            code: "invalid_parameter",
+            param: "columns",
+            detail: "columns items must be bare field strings or { field, basis } pin objects.",
+          },
+        };
+      }
+    }
+  }
+
+  if (Object.hasOwn(body, "sort") && body.sort !== undefined) {
+    if (typeof body.sort === "string" && body.sort.length > 0) {
+      const sortField = body.sort.startsWith("-") ? body.sort.slice(1) : body.sort;
+      if (!IDENTITY_FIELDS.has(sortField)) state.usesDefault = true;
+    } else if (typeof body.sort === "object" && body.sort !== null && !Array.isArray(body.sort)) {
+      const keys = Object.keys(body.sort);
+      if (
+        keys.length !== 3 ||
+        typeof body.sort.field !== "string" ||
+        body.sort.field.length === 0 ||
+        typeof body.sort.basis !== "string" ||
+        typeof body.sort.direction !== "string"
+      ) {
+        return {
+          error: {
+            code: "invalid_parameter",
+            param: "sort",
+            detail: "Pinned sort must be { field, basis, direction } with no extra keys.",
+          },
+        };
+      }
+      if (!VALID_BASES.has(body.sort.basis)) {
+        return {
+          error: {
+            code: "invalid_parameter",
+            param: "sort",
+            detail: `Unrecognized sort basis '${body.sort.basis}'. Expected one of: annual, quarterly, ttm.`,
+          },
+        };
+      }
+      if (!VALID_DIRECTIONS.has(body.sort.direction)) {
+        return {
+          error: {
+            code: "invalid_parameter",
+            param: "sort",
+            detail: `Unrecognized sort direction '${body.sort.direction}'. Expected 'asc' or 'desc'.`,
+          },
+        };
+      }
+      if (IDENTITY_FIELDS.has(body.sort.field)) {
+        return {
+          error: {
+            code: "invalid_parameter",
+            param: "sort",
+            detail: `Identity field '${body.sort.field}' cannot carry a period basis pin.`,
+          },
+        };
+      }
+      state.hasPin = true;
+      state.usedBases.add(body.sort.basis);
+    } else {
+      return {
+        error: {
+          code: "invalid_parameter",
+          param: "sort",
+          detail: "sort must be a field string (optional leading '-') or { field, basis, direction }.",
+        },
+      };
+    }
+  }
+
+  if (state.usesDefault) {
+    state.usedBases.add(defaultBasis);
+  }
+
+  if (state.hasPin) {
+    const seen = new Set();
+    for (const col of resolvedColumns) {
+      const effectiveKey = `${col.field}@@${col.effectiveBasis ?? "identity"}`;
+      if (seen.has(effectiveKey)) {
+        return {
+          error: {
+            code: "invalid_parameter",
+            param: "columns",
+            detail: `Duplicate effective column projection for '${col.field}' on basis '${col.effectiveBasis ?? "identity"}'.`,
+          },
+        };
+      }
+      seen.add(effectiveKey);
+    }
+  }
+
+  return {
+    error: null,
+    parsed: {
+      defaultBasis,
+      isMixed: state.hasPin,
+      usedBases: BASIS_ORDER.filter((b) => state.usedBases.has(b)),
+      columns: resolvedColumns,
+    },
+  };
+}
+
+// Evaluate the example metrics before projection, so filters and sort need not be columns.
+function screenRows(body, parsed) {
+  const candidates = parsed.isMixed
+    ? Object.values(SYNTHETIC_COMPANIES)
+        // At the fixture as-of (2026-12-01), a company needs a requested map within 18 months.
+        .filter((src) => parsed.usedBases.some((basis) => (src.period_ends[basis] ?? "") >= "2025-06-01"))
+        .map((src) => ({ row: buildMixedRow(src.company.ticker, parsed), maps: src.values }))
+    : PLAIN_ROWS.map((row) => ({ row, maps: { ttm: row.values } }));
+
+  function reader(use) {
+    const field = String(use.field);
+    const basis = String(use.basis ?? parsed.defaultBasis);
+    if (!["is_total_revenue", "ratio_net_margin_pct", "growth_total_revenue:yoy"].includes(field)) {
+      throw new Error(`Unsupported offline metric: ${field}`);
+    }
+    return ({ maps }) => {
+      return maps[basis]?.[field] ?? null;
+    };
+  }
+
+  function predicate(node) {
+    const group = node;
+    if (!group) throw new Error("Invalid screen predicate");
+    if ("and" in group || "or" in group) {
+      const children = group.and ?? group.or;
+      if (!Array.isArray(children) || !children.length || ("and" in group && "or" in group)) throw new Error("Invalid screen group");
+      const tests = children.map(predicate);
+      return (item) => "and" in group ? tests.every((test) => test(item)) : tests.some((test) => test(item));
+    }
+    const read = reader(group);
+    const { op, value } = group;
+    if (op === "is_null" || op === "not_null") return (item) => (read(item) === null) === (op === "is_null");
+    if (typeof value !== "number" || !["gt", "gte", "lt", "lte", "eq"].includes(String(op))) {
+      throw new Error("Unsupported offline numeric predicate");
+    }
+    return (item) => {
+      const n = read(item);
+      if (n === null) return false;
+      switch (op) {
+        case "gt": return n > value;
+        case "gte": return n >= value;
+        case "lt": return n < value;
+        case "lte": return n <= value;
+        default: return n === value;
+      }
+    };
+  }
+
+  const matches = candidates.filter(predicate(body.where ?? { and: body.filters }));
+  const sort = typeof body.sort === "string"
+    ? { field: body.sort.replace(/^-/, ""), direction: body.sort.startsWith("-") ? "desc" : "asc" }
+    : body.sort;
+  if (sort) {
+    const read = reader(sort);
+    matches.sort((left, right) => {
+      const a = read(left);
+      const b = read(right);
+      if (a === b) return 0; // fixture order breaks ties by CIK
+      if (a === null) return 1;
+      if (b === null) return -1;
+      return sort.direction === "desc" ? b - a : a - b;
+    });
+  }
+  return matches.map(({ row }) => row);
+}
+
+function buildMixedRow(companyKey, parsed, includeIdentity = true) {
+  const src = SYNTHETIC_COMPANIES[companyKey];
+  const periodEnds = {};
+  for (const basis of parsed.usedBases) {
+    periodEnds[basis] = src.period_ends[basis] ?? null;
+  }
+
+  // Reference pair: eligible default first, else first eligible requested basis in annual -> quarterly -> ttm order.
+  let refBasis = null;
+  if (parsed.usedBases.includes(parsed.defaultBasis) && periodEnds[parsed.defaultBasis]) {
+    refBasis = parsed.defaultBasis;
+  } else {
+    for (const basis of BASIS_ORDER) {
+      if (parsed.usedBases.includes(basis) && periodEnds[basis]) {
+        refBasis = basis;
+        break;
+      }
+    }
+  }
+
+  const values = {};
+  const valueFlags = {};
+  for (const col of parsed.columns) {
+    if (col.effectiveBasis === null) continue;
+    const basisValues = src.values[col.effectiveBasis] ?? {};
+    if (Object.hasOwn(basisValues, col.field)) {
+      values[col.outputKey] = basisValues[col.field];
+    }
+    const basisFlags = src.value_flags?.[col.effectiveBasis] ?? {};
+    if (Object.hasOwn(basisFlags, col.field)) {
+      valueFlags[col.outputKey] = basisFlags[col.field];
+    }
+  }
+
+  const row = {
+    company: src.company,
+    ...(includeIdentity
+      ? {
+          name: src.name,
+          exchange: src.exchange,
+          sector: src.sector,
+          industry: src.industry,
+        }
+      : {}),
+    basis: refBasis ?? parsed.defaultBasis,
+    period_end: refBasis ? periodEnds[refBasis] : null,
+    default_basis: parsed.defaultBasis,
+    period_ends: periodEnds,
+    currency: src.currency,
+    has_preliminary: src.has_preliminary,
+    values,
+    ...(Object.keys(valueFlags).length > 0 ? { value_flags: valueFlags } : {}),
+  };
+  return row;
+}
+
+function handleMatrixGet(url, res) {
+  const companyParam = url.searchParams.get("company") ?? "";
+  const metricsParam = url.searchParams.get("metrics") ?? "";
+  const defaultBasis = url.searchParams.get("basis") ?? "ttm";
+
+  if (!VALID_BASES.has(defaultBasis)) {
+    sendProblem(res, 400, {
+      code: "invalid_parameter",
+      param: "basis",
+      detail: `Unrecognized basis '${defaultBasis}'. Expected one of: annual, quarterly, ttm.`,
+    });
+    return;
+  }
+
+  const companies = companyParam
+    .split(",")
+    .map((s) => s.trim().toUpperCase())
+    .filter(Boolean);
+  if (companies.length === 0) {
+    sendProblem(res, 400, {
+      code: "invalid_parameter",
+      param: "company",
+      detail: "company query parameter is required (comma-separated tickers or CIKs).",
+    });
+    return;
+  }
+
+  const rawMetrics = metricsParam
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (rawMetrics.length === 0) {
+    sendProblem(res, 400, {
+      code: "invalid_parameter",
+      param: "metrics",
+      detail: "metrics query parameter is required (comma-separated field keys or field@basis selectors).",
+    });
+    return;
+  }
+
+  let isMixed = false;
+  const usedBases = new Set();
+  const resolvedColumns = [];
+  for (const raw of rawMetrics) {
+    const atIdx = raw.lastIndexOf("@");
+    if (atIdx !== -1) {
+      const field = raw.slice(0, atIdx);
+      const pinBasis = raw.slice(atIdx + 1);
+      if (!field || !VALID_BASES.has(pinBasis)) {
+        sendProblem(res, 400, {
+          code: "invalid_parameter",
+          param: "metrics",
+          detail: `Unrecognized metric selector '${raw}'. Pin basis must be annual, quarterly, or ttm.`,
+        });
+        return;
+      }
+      if (IDENTITY_FIELDS.has(field)) {
+        sendProblem(res, 400, {
+          code: "invalid_parameter",
+          param: "metrics",
+          detail: `Identity field '${field}' cannot carry a period basis pin.`,
+        });
+        return;
+      }
+      isMixed = true;
+      usedBases.add(pinBasis);
+      resolvedColumns.push({ field, pinned: true, effectiveBasis: pinBasis, outputKey: `${field}@${pinBasis}` });
+    } else {
+      const isIdentity = IDENTITY_FIELDS.has(raw);
+      if (!isIdentity) usedBases.add(defaultBasis);
+      resolvedColumns.push({ field: raw, pinned: false, effectiveBasis: isIdentity ? null : defaultBasis, outputKey: raw });
+    }
+  }
+
+  if (isMixed) {
+    const seen = new Set();
+    for (const col of resolvedColumns) {
+      const key = `${col.field}@@${col.effectiveBasis ?? "identity"}`;
+      if (seen.has(key)) {
+        sendProblem(res, 400, {
+          code: "invalid_parameter",
+          param: "metrics",
+          detail: `Duplicate effective metric projection for '${col.field}' on basis '${col.effectiveBasis ?? "identity"}'.`,
+        });
+        return;
+      }
+      seen.add(key);
+    }
+  }
+
+  const parsed = {
+    defaultBasis,
+    isMixed,
+    usedBases: BASIS_ORDER.filter((b) => usedBases.has(b)),
+    columns: resolvedColumns,
+  };
+
+  const rows = [];
+  for (const ticker of companies) {
+    if (Object.hasOwn(SYNTHETIC_COMPANIES, ticker)) {
+      rows.push(buildMixedRow(ticker, parsed, false));
+    }
+  }
+
+  res.writeHead(200, {
+    "Content-Type": "application/json",
+    "X-Credits-Charged": "1",
+    "X-Credits-Remaining": "99",
+    "X-Request-Id": "req_stub_matrix_1",
+  });
+  res.end(
+    JSON.stringify({
+      data: rows,
+      has_more: false,
+      next_cursor: null,
+      meta: { coverage: { state: "complete" } },
+    }),
+  );
 }
 
 function sendProblem(res, status, { code, param, detail }) {
@@ -188,7 +741,7 @@ async function readJsonBody(req) {
 
 export async function startStubServer(port = 0) {
   const captured = [];
-  let lastPage1BodyJson = null;
+  const cursorBindings = new Map();
 
   const server = createServer((req, res) => {
     void (async () => {
@@ -202,9 +755,16 @@ export async function startStubServer(port = 0) {
 
       if (req.method === "POST" && url.pathname === "/__reset") {
         captured.length = 0;
-        lastPage1BodyJson = null;
+        cursorBindings.clear();
         res.writeHead(204);
         res.end();
+        return;
+      }
+
+      if (req.method === "GET" && url.pathname === "/v1/metrics/matrix") {
+        const query = Object.fromEntries(url.searchParams.entries());
+        captured.push({ method: req.method, pathname: url.pathname, query, rawQuery: url.search, body: null });
+        handleMatrixGet(url, res);
         return;
       }
 
@@ -224,38 +784,18 @@ export async function startStubServer(port = 0) {
       const query = Object.fromEntries(url.searchParams.entries());
       captured.push({ method: req.method, pathname: url.pathname, query, body });
 
-      const validationError = validateScreenBody(body);
-      if (validationError) {
-        sendProblem(res, 400, validationError);
+      const validation = validateScreenBody(body);
+      if (validation.error) {
+        sendProblem(res, 400, validation.error);
         return;
       }
 
+      const { parsed } = validation;
       const cursor = url.searchParams.get("cursor");
       const canonicalBodyJson = JSON.stringify(body);
 
-      if (!cursor) {
-        lastPage1BodyJson = canonicalBodyJson;
-        res.writeHead(200, {
-          "Content-Type": "application/json",
-          "X-Credits-Charged": "5",
-          "X-Credits-Remaining": "95",
-          "X-Request-Id": "req_stub_page_1",
-        });
-        res.end(
-          JSON.stringify({
-            data: PAGE_1_ROWS,
-            has_more: true,
-            next_cursor: "stub_screen_page_2",
-            meta: {
-              coverage: { state: "complete" },
-              universe: { rows: 3, as_of: "2026-12-19" },
-            },
-          }),
-        );
-        return;
-      }
-
-      if (cursor !== "stub_screen_page_2" || canonicalBodyJson !== lastPage1BodyJson) {
+      const binding = cursor ? cursorBindings.get(cursor) : undefined;
+      if (cursor && binding?.bodyJson !== canonicalBodyJson) {
         sendProblem(res, 400, {
           code: "cursor_mismatch",
           param: "cursor",
@@ -263,24 +803,39 @@ export async function startStubServer(port = 0) {
         });
         return;
       }
-
+      const limit = Number(url.searchParams.get("limit") ?? 2);
+      if (!Number.isSafeInteger(limit) || limit < 1) {
+        sendProblem(res, 400, { code: "invalid_parameter", param: "limit", detail: "Expected a positive limit." });
+        return;
+      }
+      let rows;
+      try {
+        rows = screenRows(body, parsed);
+      } catch (error) {
+        sendProblem(res, 400, { code: "invalid_parameter", param: "body", detail: error.message });
+        return;
+      }
+      const offset = binding?.offset ?? 0;
+      const end = offset + limit;
+      let next = null;
+      if (end < rows.length) {
+        const prefix = parsed.isMixed ? "stub_mixed_or_page_2" : "stub_screen_page_2";
+        next = cursorBindings.has(prefix) ? `${prefix}_${cursorBindings.size}` : prefix;
+        cursorBindings.set(next, { bodyJson: canonicalBodyJson, offset: end });
+      }
       res.writeHead(200, {
         "Content-Type": "application/json",
         "X-Credits-Charged": "5",
-        "X-Credits-Remaining": "90",
-        "X-Request-Id": "req_stub_page_2",
+        "X-Credits-Remaining": cursor ? "90" : "95",
+        "X-Request-Id": cursor ? "req_stub_page_2" : "req_stub_page_1",
       });
-      res.end(
-        JSON.stringify({
-          data: PAGE_2_ROWS,
-          has_more: false,
-          next_cursor: null,
-          meta: {
-            coverage: { state: "complete" },
-            universe: { rows: 3, as_of: "2026-12-19" },
-          },
-        }),
-      );
+      res.end(JSON.stringify({
+        data: rows.slice(offset, end),
+        has_more: next !== null,
+        next_cursor: next,
+        meta: { coverage: { state: "complete" }, universe: parsed.isMixed
+          ? { rows: 4, as_of: "2026-12-01" } : { rows: 3, as_of: "2026-12-19" } },
+      }));
     })();
   });
 
@@ -294,7 +849,7 @@ export async function startStubServer(port = 0) {
     captured,
     reset() {
       captured.length = 0;
-      lastPage1BodyJson = null;
+      cursorBindings.clear();
     },
     close() {
       return new Promise((resolveClose, rejectClose) => {

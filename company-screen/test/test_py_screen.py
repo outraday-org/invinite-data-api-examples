@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import json
 import sys
 import unittest
@@ -12,8 +13,26 @@ from py_screen import load_fixture, post_raw_screen, run_py_screen_example, star
 import invinite_data_api as sdk
 
 
+def assert_mixed_overrides_preserved(body: dict[str, object], root_key: str) -> None:
+    assert body.get("basis") == "ttm"
+    where = body["where"]
+    assert isinstance(where, dict)
+    leaves = where[root_key]
+    assert isinstance(leaves, list)
+    assert leaves[0].get("basis") == "annual", "leaf 0 must retain annual pin"
+    assert leaves[1].get("field") == "growth_total_revenue:yoy"
+    assert leaves[1].get("basis") == "quarterly", "leaf 1 must retain quarterly pin"
+    assert "basis" not in leaves[2], "leaf 2 must inherit default basis without injecting a pin"
+    columns = body["columns"]
+    assert isinstance(columns, list)
+    assert columns[0] == {"field": "is_total_revenue", "basis": "annual"}
+    assert columns[1] == {"field": "is_total_revenue", "basis": "quarterly"}
+    assert columns[2] == "is_total_revenue"
+    assert body["sort"] == {"field": "is_total_revenue", "basis": "annual", "direction": "desc"}
+
+
 class TestPythonCompanyScreen(unittest.TestCase):
-    def test_grouped_paging_flat_comparison_and_invalid_cases(self) -> None:
+    def test_grouped_flat_mixed_matrix_and_invalid_cases(self) -> None:
         proc, stub_url = start_stub_subprocess()
         try:
             summary = run_py_screen_example(stub_url)
@@ -29,24 +48,51 @@ class TestPythonCompanyScreen(unittest.TestCase):
                     "growth_total_revenue:yoy": ["quality_estimated"],
                 },
             )
+            self.assertEqual(summary["mixedAndTickers"], ["SYN1"])
+            self.assertEqual(summary["mixedOrPageCount"], 2)
+            self.assertEqual(summary["mixedOrTickers"], ["SYN1", "SYN2", "SYN3"])
+            self.assertIs(summary["mixedOrTerminalHasMore"], False)
+            self.assertIsNone(summary["row02QuarterEnd"])
+            self.assertIs(summary["row02HasQuarterlyRevenue"], False)
+            self.assertEqual(summary["row03Margin"], 0)
+            self.assertEqual(summary["cursorPinChangeCode"], "cursor_mismatch")
+            self.assertEqual(summary["matrixTickers"], ["SYN1", "SYN2", "SYN3", "SYN4"])
             self.assertIs(summary["invalidDepthRejectedLocally"], True)
             self.assertEqual(summary["invalidDepthHttpCode"], "invalid_parameter")
             self.assertEqual(summary["invalidMixedHttpCode"], "invalid_parameter")
+            self.assertEqual(summary["invalidDuplicateHttpCode"], "invalid_parameter")
+            self.assertIs(summary["invalidPinRejectedLocally"], True)
+            self.assertEqual(summary["invalidPinHttpCode"], "invalid_parameter")
 
             with urllib.request.urlopen(f"{stub_url}/__captured", timeout=5) as resp:
                 captured = json.loads(resp.read().decode("utf-8"))
 
             grouped_fixture = load_fixture("grouped-where.json")
             flat_fixture = load_fixture("flat-and.json")
+            mixed_and_fixture = load_fixture("mixed-and.json")
+            mixed_or_fixture = load_fixture("mixed-or.json")
             invalid_depth_fixture = load_fixture("invalid-depth.json")
             invalid_mixed_fixture = load_fixture("invalid-mixed.json")
+            invalid_duplicate_fixture = load_fixture("invalid-duplicate-effective.json")
+            invalid_pin_fixture = load_fixture("invalid-unrecognized-pin.json")
 
             # Compare actual emitted wire bodies and query params (not just Pydantic types).
-            # Pydantic's generated ScreenCompaniesRequest serializes schema defaults
-            # (include_delisted=False, max_period_age_months=18) alongside the fixture keys.
             sdk_defaults = {"include_delisted": False, "max_period_age_months": 18}
-            self.assertEqual(len(captured), 5)
-            page1, page2, flat, depth, mixed = captured
+            self.assertEqual(len(captured), 12)
+            (
+                page1,
+                page2,
+                flat,
+                mixed_and,
+                mixed_or1,
+                mixed_or2,
+                pin_mismatch,
+                matrix_get,
+                depth,
+                mixed,
+                duplicate,
+                pin,
+            ) = captured
 
             self.assertEqual(page1["query"], {"limit": "2"})
             self.assertEqual(page1["body"], {**grouped_fixture, **sdk_defaults})
@@ -54,8 +100,66 @@ class TestPythonCompanyScreen(unittest.TestCase):
             self.assertEqual(page2["body"], page1["body"])
             self.assertEqual(flat["query"], {"limit": "2"})
             self.assertEqual(flat["body"], {**flat_fixture, **sdk_defaults})
+
+            self.assertEqual(mixed_and["query"], {"limit": "2"})
+            self.assertEqual(mixed_and["body"], {**mixed_and_fixture, **sdk_defaults})
+            assert_mixed_overrides_preserved(mixed_and["body"], "and")
+
+            self.assertEqual(mixed_or1["query"], {"limit": "2"})
+            self.assertEqual(mixed_or1["body"], {**mixed_or_fixture, **sdk_defaults})
+            assert_mixed_overrides_preserved(mixed_or1["body"], "or")
+            self.assertEqual(mixed_or2["query"], {"limit": "2", "cursor": "stub_mixed_or_page_2"})
+            self.assertEqual(mixed_or2["body"], mixed_or1["body"])
+
+            self.assertEqual(pin_mismatch["query"]["cursor"], "stub_mixed_or_page_2")
+            self.assertEqual(
+                pin_mismatch["body"]["sort"],
+                {"field": "is_total_revenue", "basis": "ttm", "direction": "desc"},
+            )
+
+            self.assertEqual(matrix_get["method"], "GET")
+            self.assertEqual(matrix_get["pathname"], "/v1/metrics/matrix")
+            self.assertEqual(
+                matrix_get["query"],
+                {
+                    "company": "SYN1,SYN2,SYN3,SYN4",
+                    "basis": "ttm",
+                    "metrics": "is_total_revenue@annual,is_total_revenue@quarterly,is_total_revenue",
+                },
+            )
+
             self.assertEqual(depth["body"], invalid_depth_fixture)
             self.assertEqual(mixed["body"], {**invalid_mixed_fixture, **sdk_defaults})
+            self.assertEqual(duplicate["body"], {**invalid_duplicate_fixture, **sdk_defaults})
+            self.assertEqual(pin["body"], invalid_pin_fixture)
+
+            # Negative check: dropping an override fails assert_mixed_overrides_preserved.
+            dropped = copy.deepcopy(mixed_and_fixture)
+            del dropped["where"]["and"][1]["basis"]
+            with self.assertRaises(AssertionError):
+                assert_mixed_overrides_preserved(dropped, "and")
+        finally:
+            if proc.stdout is not None:
+                proc.stdout.close()
+            proc.terminate()
+            proc.wait(timeout=5)
+
+    def test_colon_bearing_matrix_selector_and_stale_period(self) -> None:
+        proc, stub_url = start_stub_subprocess()
+        try:
+            config = sdk.Configuration(host=stub_url, access_token="invd_local_stub")
+            with sdk.ApiClient(config) as client:
+                metrics = sdk.MetricsApi(client)
+                page = metrics.list_metrics_matrix(
+                    company="SYN1,SYN4",
+                    basis="ttm",
+                    metrics="growth_total_revenue:yoy@quarterly,is_total_revenue",
+                )
+            self.assertEqual(page.data[0].values["growth_total_revenue:yoy@quarterly"], 24)
+            self.assertEqual(page.data[1].values["growth_total_revenue:yoy@quarterly"], 45)
+            self.assertIsNotNone(page.data[1].period_ends)
+            assert page.data[1].period_ends is not None
+            self.assertEqual(str(page.data[1].period_ends.quarterly), "2024-01-31")
         finally:
             if proc.stdout is not None:
                 proc.stdout.close()
@@ -65,7 +169,7 @@ class TestPythonCompanyScreen(unittest.TestCase):
     def test_registration_only_subjects_cannot_enter_company_screen(self) -> None:
         proc, stub_url = start_stub_subprocess()
         try:
-            # Python SDK 20.0.0 ScreenCompaniesRequest strictly rejects registration/pre-IPO switches locally.
+            # Python SDK ScreenCompaniesRequest strictly rejects registration/pre-IPO switches locally.
             with self.assertRaises(ValueError):
                 sdk.ScreenCompaniesRequest.from_dict(
                     {**load_fixture("grouped-where.json"), "include_pre_ipo": True}

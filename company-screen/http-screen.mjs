@@ -1,5 +1,5 @@
 /**
- * Plain HTTP (fetch) Company Screen example.
+ * Plain HTTP (fetch) Company Screen & Matrix example.
  *
  * Runs against the local offline stub by default (no API key, no production fallback).
  * Pass --live with INVINITE_DATA_API_KEY only when explicitly authorized; live runs are
@@ -41,16 +41,41 @@ async function postScreen(baseUrl, body, { limit = 2, cursor, apiKey } = {}) {
   };
 }
 
-export async function runHttpScreenExample(baseUrl, { apiKey, maxPages = MAX_PAGES } = {}) {
+async function getMatrix(baseUrl, { company, basis, metrics, apiKey }) {
+  const url = new URL("/v1/metrics/matrix", baseUrl);
+  url.searchParams.set("company", company);
+  url.searchParams.set("basis", basis);
+  url.searchParams.set("metrics", metrics);
+  const headers = {};
+  if (apiKey) {
+    headers.Authorization = `Bearer ${apiKey}`;
+  }
+  const response = await fetch(url, { method: "GET", headers });
+  const payload = await response.json();
+  return {
+    status: response.status,
+    creditsCharged: response.headers.get("x-credits-charged"),
+    payload,
+  };
+}
+
+export async function runHttpScreenExample(
+  baseUrl,
+  { apiKey, maxPages = MAX_PAGES, matrixCompanies = "SYN1,SYN2,SYN3,SYN4" } = {},
+) {
   const groupedBody = loadFixture("grouped-where.json");
   const flatBody = loadFixture("flat-and.json");
+  const mixedAndBody = loadFixture("mixed-and.json");
+  const mixedOrBody = loadFixture("mixed-or.json");
   const invalidMixedBody = loadFixture("invalid-mixed.json");
   const invalidDepthBody = loadFixture("invalid-depth.json");
+  const invalidDuplicateBody = loadFixture("invalid-duplicate-effective.json");
+  const invalidPinBody = loadFixture("invalid-unrecognized-pin.json");
 
   // 1. Canonical grouped `where` across up to maxPages, stopping at the terminal page.
   const groupedPages = [];
   let cursor;
-  for (let page = 0; page < maxPages; page++) {
+  for (let page = 0; page < maxPages; page += 1) {
     const res = await postScreen(baseUrl, groupedBody, { limit: 2, cursor, apiKey });
     assert.equal(res.status, 200, `grouped page ${page + 1} failed: ${JSON.stringify(res.payload)}`);
     groupedPages.push(res.payload);
@@ -64,7 +89,46 @@ export async function runHttpScreenExample(baseUrl, { apiKey, maxPages = MAX_PAG
   const flatRes = await postScreen(baseUrl, flatBody, { limit: 2, apiKey });
   assert.equal(flatRes.status, 200, `flat-AND failed: ${JSON.stringify(flatRes.payload)}`);
 
-  // 3. Invalid fixtures: mixed filters + where, and depth-4 where (HTTP 400, 0 credits).
+  // 3. Mixed-period AND screen (single page: company 01 only, three distinct revenue values).
+  const mixedAndRes = await postScreen(baseUrl, mixedAndBody, { limit: 2, apiKey });
+  assert.equal(mixedAndRes.status, 200, `mixed-AND failed: ${JSON.stringify(mixedAndRes.payload)}`);
+
+  // 4. Mixed-period OR screen (two pages with identical POST body: 01, 02 then 03).
+  const mixedOrPages = [];
+  let mixedCursor;
+  for (let page = 0; page < maxPages; page += 1) {
+    const res = await postScreen(baseUrl, mixedOrBody, { limit: 2, cursor: mixedCursor, apiKey });
+    assert.equal(res.status, 200, `mixed-OR page ${page + 1} failed: ${JSON.stringify(res.payload)}`);
+    mixedOrPages.push(res.payload);
+    if (!res.payload.has_more || !res.payload.next_cursor) {
+      break;
+    }
+    mixedCursor = res.payload.next_cursor;
+  }
+
+  // 5. Reusing the OR page-2 cursor after changing a pin must fail with 400 cursor_mismatch (0 credits).
+  let cursorPinChangeCode = null;
+  const page1Cursor = mixedOrPages[0]?.next_cursor;
+  if (typeof page1Cursor === "string") {
+    const mutatedOrBody = structuredClone(mixedOrBody);
+    mutatedOrBody.sort = { field: "is_total_revenue", basis: "ttm", direction: "desc" };
+    const mismatch = await postScreen(baseUrl, mutatedOrBody, { limit: 2, cursor: page1Cursor, apiKey });
+    assert.equal(mismatch.status, 400);
+    assert.equal(mismatch.payload.code, "cursor_mismatch");
+    assert.equal(mismatch.creditsCharged, "0");
+    cursorPinChangeCode = mismatch.payload.code;
+  }
+
+  // 6. Mixed-period GET /v1/metrics/matrix comparison (three revenue selectors + colon-bearing quarterly YoY).
+  const matrixRes = await getMatrix(baseUrl, {
+    company: matrixCompanies,
+    basis: "ttm",
+    metrics: "is_total_revenue@annual,is_total_revenue@quarterly,is_total_revenue",
+    apiKey,
+  });
+  assert.equal(matrixRes.status, 200, `matrix failed: ${JSON.stringify(matrixRes.payload)}`);
+
+  // 7. Invalid fixtures: mixed filters + where, depth-4 where, effective duplicate, unrecognized pin (HTTP 400, 0 credits).
   const invalidMixed = await postScreen(baseUrl, invalidMixedBody, { limit: 2, apiKey });
   assert.equal(invalidMixed.status, 400);
   assert.equal(invalidMixed.payload.code, "invalid_parameter");
@@ -75,13 +139,38 @@ export async function runHttpScreenExample(baseUrl, { apiKey, maxPages = MAX_PAG
   assert.equal(invalidDepth.payload.code, "invalid_parameter");
   assert.equal(invalidDepth.creditsCharged, "0");
 
+  const invalidDuplicate = await postScreen(baseUrl, invalidDuplicateBody, { limit: 2, apiKey });
+  assert.equal(invalidDuplicate.status, 400);
+  assert.equal(invalidDuplicate.payload.code, "invalid_parameter");
+  assert.equal(invalidDuplicate.creditsCharged, "0");
+
+  const invalidPin = await postScreen(baseUrl, invalidPinBody, { limit: 2, apiKey });
+  assert.equal(invalidPin.status, 400);
+  assert.equal(invalidPin.payload.code, "invalid_parameter");
+  assert.equal(invalidPin.creditsCharged, "0");
+
+  const orRows = mixedOrPages.flatMap((page) => page.data);
+  const row02 = orRows.find((row) => row.company.ticker === "SYN2");
+  const row03 = orRows.find((row) => row.company.ticker === "SYN3");
+
   return {
     groupedPageCount: groupedPages.length,
     groupedTickers: groupedPages.flatMap((page) => page.data.map((row) => row.company.ticker)),
     terminalHasMore: groupedPages.at(-1)?.has_more ?? null,
     flatTickers: flatRes.payload.data.map((row) => row.company.ticker),
+    mixedAndTickers: mixedAndRes.payload.data.map((row) => row.company.ticker),
+    mixedOrPageCount: mixedOrPages.length,
+    mixedOrTickers: orRows.map((row) => row.company.ticker),
+    mixedOrTerminalHasMore: mixedOrPages.at(-1)?.has_more ?? null,
+    row02QuarterEnd: row02?.period_ends?.quarterly,
+    row02HasQuarterlyRevenue: row02 ? Object.hasOwn(row02.values, "is_total_revenue@quarterly") : null,
+    row03Margin: row03?.values?.ratio_net_margin_pct ?? null,
+    cursorPinChangeCode,
+    matrixTickers: matrixRes.payload.data.map((row) => row.company.ticker),
     invalidMixedCode: invalidMixed.payload.code,
     invalidDepthCode: invalidDepth.payload.code,
+    invalidDuplicateCode: invalidDuplicate.payload.code,
+    invalidPinCode: invalidPin.payload.code,
   };
 }
 
@@ -95,7 +184,11 @@ if (isEntrypoint) {
       console.error("Error: --live requires INVINITE_DATA_API_KEY (no key fallback).");
       process.exit(1);
     }
-    const summary = await runHttpScreenExample(baseUrl, { apiKey, maxPages: MAX_PAGES });
+    const summary = await runHttpScreenExample(baseUrl, {
+      apiKey,
+      maxPages: MAX_PAGES,
+      matrixCompanies: "AAPL,MSFT",
+    });
     console.log(JSON.stringify({ mode: "live", ...summary }, null, 2));
   } else {
     const stub = await startStubServer();

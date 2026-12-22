@@ -1,0 +1,41 @@
+{
+  "_mode": "stub_synthetic",
+  "_note": "Synthetic offline stub response for fixtures/mixed-and.json (not production data). Only synthetic company 01 matches all three leaves.",
+  "response": {
+    "data": [
+      {
+        "company": { "cik": "0000000001", "ticker": "SYN1" },
+        "name": "Synthetic Alpha Corp",
+        "exchange": "NASDAQ",
+        "sector": "Technology",
+        "industry": "Software",
+        "basis": "ttm",
+        "period_end": "2026-10-31",
+        "default_basis": "ttm",
+        "period_ends": {
+          "annual": "2026-01-31",
+          "quarterly": "2026-10-31",
+          "ttm": "2026-10-31"
+        },
+        "currency": "USD",
+        "has_preliminary": false,
+        "values": {
+          "is_total_revenue@annual": 12000000000,
+          "is_total_revenue@quarterly": 3100000000,
+          "is_total_revenue": 12500000000
+        },
+        "value_flags": {
+          "is_total_revenue@annual": ["quality_reported"],
+          "is_total_revenue@quarterly": ["quality_estimated"],
+          "is_total_revenue": ["quality_calculated"]
+        }
+      }
+    ],
+    "has_more": false,
+    "next_cursor": null,
+    "meta": {
+      "coverage": { "state": "complete" },
+      "universe": { "rows": 4, "as_of": "2026-12-01" }
+    }
+  }
+}
