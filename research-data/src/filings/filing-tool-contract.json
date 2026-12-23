@@ -36,10 +36,19 @@
         "figure": {
           "type": "string"
         },
-        "max_chars": {
+        "cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "default": 50,
           "type": "integer",
-          "minimum": 500,
-          "maximum": 200000
+          "minimum": 1,
+          "maximum": 50
+        },
+        "piece_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         },
         "response_format": {
           "default": "concise",
@@ -52,69 +61,175 @@
       }
     },
     "outputSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
-      "properties": {
-        "operations": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "data": {
-          "anyOf": [
-            {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": true
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "complete",
+                "partial"
+              ]
+            },
+            "operations": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "data": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": {}
+                  }
+                },
+                {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": {}
+                }
+              ]
+            },
+            "has_more": {
+              "type": "boolean"
+            },
+            "next_cursor": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "meta": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
+            },
+            "truncation": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
+            },
+            "errors": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
+            },
+            "retry": {
               "type": "array",
               "items": {
                 "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
+                "properties": {},
                 "additionalProperties": {}
               }
             },
-            {
+            "continuations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {}
+              }
+            },
+            "pieces": {
               "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
+              "properties": {},
               "additionalProperties": {}
             },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "has_more": {
-          "type": "boolean"
-        },
-        "next_cursor": {
-          "anyOf": [
-            {
-              "type": "string"
+            "left_out": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
             },
-            {
-              "type": "null"
+            "links": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {}
+              }
+            },
+            "next": {
+              "type": "string"
             }
-          ]
-        },
-        "meta": {
-          "type": "object",
-          "propertyNames": {
-            "type": "string"
           },
-          "additionalProperties": {}
+          "required": [
+            "ok",
+            "state",
+            "operations",
+            "data",
+            "next"
+          ],
+          "additionalProperties": false
         },
-        "next": {
-          "type": "string"
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": false
+            },
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "edit",
+                    "discover",
+                    "wait",
+                    "authenticate",
+                    "ask",
+                    "stop"
+                  ]
+                },
+                "retryable": {
+                  "type": "boolean"
+                },
+                "remedy": {
+                  "type": "string"
+                },
+                "origin": {
+                  "type": "string",
+                  "enum": [
+                    "api",
+                    "tool"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "action",
+                "retryable",
+                "remedy"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "additionalProperties": false
         }
-      },
-      "required": [
-        "operations",
-        "data",
-        "next"
-      ],
-      "additionalProperties": false
+      ]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -183,69 +298,153 @@
       ]
     },
     "outputSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
-      "properties": {
-        "operations": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "data": {
-          "anyOf": [
-            {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": true
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "complete",
+                "partial"
+              ]
+            },
+            "operations": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "data": {
               "type": "array",
               "items": {
                 "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
+                "properties": {},
                 "additionalProperties": {}
               }
             },
-            {
+            "has_more": {
+              "type": "boolean"
+            },
+            "next_cursor": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "meta": {
               "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
+              "properties": {},
               "additionalProperties": {}
             },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "has_more": {
-          "type": "boolean"
-        },
-        "next_cursor": {
-          "anyOf": [
-            {
-              "type": "string"
+            "truncation": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
             },
-            {
-              "type": "null"
+            "errors": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
+            },
+            "retry": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {}
+              }
+            },
+            "continuations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {}
+              }
+            },
+            "pieces": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
+            },
+            "next": {
+              "type": "string"
             }
-          ]
-        },
-        "meta": {
-          "type": "object",
-          "propertyNames": {
-            "type": "string"
           },
-          "additionalProperties": {}
+          "required": [
+            "ok",
+            "state",
+            "operations",
+            "data",
+            "next"
+          ],
+          "additionalProperties": false
         },
-        "next": {
-          "type": "string"
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": false
+            },
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "edit",
+                    "discover",
+                    "wait",
+                    "authenticate",
+                    "ask",
+                    "stop"
+                  ]
+                },
+                "retryable": {
+                  "type": "boolean"
+                },
+                "remedy": {
+                  "type": "string"
+                },
+                "origin": {
+                  "type": "string",
+                  "enum": [
+                    "api",
+                    "tool"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "action",
+                "retryable",
+                "remedy"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "additionalProperties": false
         }
-      },
-      "required": [
-        "operations",
-        "data",
-        "next"
-      ],
-      "additionalProperties": false
+      ]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -280,7 +479,7 @@
           "default": 10,
           "type": "integer",
           "minimum": 1,
-          "maximum": 200
+          "maximum": 50
         },
         "cursor": {
           "type": "string"
@@ -296,69 +495,153 @@
       }
     },
     "outputSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
-      "properties": {
-        "operations": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "data": {
-          "anyOf": [
-            {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": true
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "complete",
+                "partial"
+              ]
+            },
+            "operations": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "data": {
               "type": "array",
               "items": {
                 "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
+                "properties": {},
                 "additionalProperties": {}
               }
             },
-            {
+            "has_more": {
+              "type": "boolean"
+            },
+            "next_cursor": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "meta": {
               "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
+              "properties": {},
               "additionalProperties": {}
             },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "has_more": {
-          "type": "boolean"
-        },
-        "next_cursor": {
-          "anyOf": [
-            {
-              "type": "string"
+            "truncation": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
             },
-            {
-              "type": "null"
+            "errors": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
+            },
+            "retry": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {}
+              }
+            },
+            "continuations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {}
+              }
+            },
+            "pieces": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
+            },
+            "next": {
+              "type": "string"
             }
-          ]
-        },
-        "meta": {
-          "type": "object",
-          "propertyNames": {
-            "type": "string"
           },
-          "additionalProperties": {}
+          "required": [
+            "ok",
+            "state",
+            "operations",
+            "data",
+            "next"
+          ],
+          "additionalProperties": false
         },
-        "next": {
-          "type": "string"
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": false
+            },
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "edit",
+                    "discover",
+                    "wait",
+                    "authenticate",
+                    "ask",
+                    "stop"
+                  ]
+                },
+                "retryable": {
+                  "type": "boolean"
+                },
+                "remedy": {
+                  "type": "string"
+                },
+                "origin": {
+                  "type": "string",
+                  "enum": [
+                    "api",
+                    "tool"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "action",
+                "retryable",
+                "remedy"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "additionalProperties": false
         }
-      },
-      "required": [
-        "operations",
-        "data",
-        "next"
-      ],
-      "additionalProperties": false
+      ]
     },
     "annotations": {
       "readOnlyHint": true,

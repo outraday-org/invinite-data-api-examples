@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from py_screen import load_fixture, post_raw_screen, run_py_screen_example, start_stub_subprocess
 import invinite_data_api as sdk
+from invinite_data_api.errors import as_api_error
 
 
 def assert_mixed_overrides_preserved(body: dict[str, object], root_key: str) -> None:
@@ -63,6 +64,7 @@ class TestPythonCompanyScreen(unittest.TestCase):
             self.assertEqual(summary["invalidDuplicateHttpCode"], "invalid_parameter")
             self.assertIs(summary["invalidPinRejectedLocally"], True)
             self.assertEqual(summary["invalidPinHttpCode"], "invalid_parameter")
+            self.assertEqual(summary["refusals"], load_fixture("refusals.expected.json")["refusals"])
 
             with urllib.request.urlopen(f"{stub_url}/__captured", timeout=5) as resp:
                 captured = json.loads(resp.read().decode("utf-8"))
@@ -160,6 +162,31 @@ class TestPythonCompanyScreen(unittest.TestCase):
             self.assertIsNotNone(page.data[1].period_ends)
             assert page.data[1].period_ends is not None
             self.assertEqual(str(page.data[1].period_ends.quarterly), "2024-01-31")
+        finally:
+            if proc.stdout is not None:
+                proc.stdout.close()
+            proc.terminate()
+            proc.wait(timeout=5)
+
+    def test_later_problem_members_and_nested_issues_survive_the_sdk(self) -> None:
+        proc, stub_url = start_stub_subprocess({"STUB_PROBLEM_EXTRA": json.dumps({"future_member": {"kept": True}})})
+        try:
+            with sdk.ApiClient(sdk.Configuration(host=stub_url, access_token="invd_local_stub")) as client:
+                with self.assertRaises(sdk.ApiException) as raised:
+                    sdk.ScreenApi(client).screen_companies(
+                        screen_companies_request=sdk.ScreenCompaniesRequest.from_dict(
+                            load_fixture("invalid-duplicate-effective.json")
+                        ),
+                        limit=2,
+                    )
+            problem = as_api_error(raised.exception)
+            assert problem is not None and problem.errors is not None
+            self.assertEqual((problem.code, problem.action, problem.retryable), ("invalid_parameter", "edit", False))
+            self.assertEqual({k.lower(): v for k, v in problem.headers.items()}["x-credits-charged"], "0")
+            self.assertEqual(problem.problem["future_member"], {"kept": True})
+            self.assertEqual([issue["path"] for issue in problem.errors], ["/columns"])
+            self.assertEqual(problem.errors[0]["future_member"], {"kept": True})
+            self.assertTrue(problem.errors[0]["remedy"])
         finally:
             if proc.stdout is not None:
                 proc.stdout.close()

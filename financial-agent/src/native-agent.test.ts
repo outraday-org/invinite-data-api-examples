@@ -7,6 +7,8 @@ import test from "node:test";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { nativePiArgs } from "./native-agent.ts";
 import { installFilingTools } from "./native-filing-extension.ts";
+import { Failure, filingPayload } from "@invinite-examples/research-data/filing-contract";
+import { answer } from "@invinite-examples/research-data/test-support/consumer-fixtures";
 import { accession, readArgs, readResult, searchArgs, searchResult, url } from "./test-fixtures.ts";
 
 test("launches the pinned native Pi CLI without other connections, coding tools, or persistent sessions", () => {
@@ -46,13 +48,16 @@ test("native extension exposes only local research and bounded filing operations
   let connectionCount = 0;
   let closeCount = 0;
   let partial = false;
+  let refused: Record<string, unknown> | undefined;
   installFilingTools(pi, async () => {
     connectionCount++;
     return {
       async call(name, args) {
+        // The transport checks every answer before it hands it over.
+        if (refused) return filingPayload(name, refused);
         if (name === "search_filings") return searchResult();
         if (name === "list_filings") return { structuredContent: {
-          operations: ["listFilings"], next: "untrusted listing hint",
+          ok: true, state: "complete", operations: ["listFilings"], next: "untrusted listing hint",
           data: [{ accession, form: "NT 10-Q", filing_date: "2026-02-01", internal: "untrusted field" }],
           has_more: partial, next_cursor: partial ? "cursor" : null, meta: { coverage: { state: "complete" } },
         } };
@@ -86,6 +91,17 @@ test("native extension exposes only local research and bounded filing operations
   await assert.rejects(readTool.execute("wrong-accession", { accession: "0001234567-26-000002", pages: "1" }), { code: "malformed" });
   await assert.rejects(readTool.execute("wrong-page", { accession, pages: "2" }), { code: "partial" });
   await assert.rejects(readTool.execute("large-range", { accession, pages: "1-3" }), { code: "arguments" });
+  // A refusal reaches the model as one typed failure whose text says what to change, in our words.
+  refused = answer("rate_limited");
+  Object.assign(Object(refused.structuredContent).error, { operation_id: "listFilings", detail: "upstream detail" });
+  refused.content = [{ type: "text", text: JSON.stringify(refused.structuredContent) }];
+  await assert.rejects(listing.execute("throttled", filters), (error: unknown) => {
+    assert.ok(error instanceof Failure);
+    assert.equal(error.message, "Billing or rate limit prevented the request. Wait 2 s before asking again.");
+    assert.deepEqual([error.code, error.refusal?.code, error.refusal?.action], ["limit", "rate_limited", "wait"]);
+    return true;
+  });
+  refused = undefined;
   await hooks.get("session_shutdown")?.();
   assert.equal(connectionCount, 1);
   assert.equal(closeCount, 1);

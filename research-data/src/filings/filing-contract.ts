@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import Type from "typebox";
 import Value from "typebox/value";
 import contract from "./filing-tool-contract.json" with { type: "json" };
@@ -8,10 +9,18 @@ const messages = {
   refused: "The request was refused.", malformed: "Unexpected filing response format.",
   schema: "Required Data MCP tools are missing or incompatible.", arguments: "Invalid filing tool arguments.",
   partial: "Filing evidence is incomplete.", size: "Filing response exceeded the size limit.",
+  missing: "The issuer, filing or text is not available.",
 } as const;
 export class Failure extends Error {
   readonly code: keyof typeof messages;
-  constructor(code: keyof typeof messages) { super(messages[code]); this.code = code; }
+  /** The coded error behind a refused tool call, when the server sent one. */
+  readonly refusal?: Refusal;
+  /** `fix` is our own sentence, never provider text. */
+  constructor(code: keyof typeof messages, refusal?: Refusal, fix = "") {
+    super(`${messages[code]}${fix && ` ${fix}`}`);
+    this.code = code;
+    this.refusal = refusal;
+  }
 }
 export function httpFailure(status: number): Failure {
   switch (status) {
@@ -66,7 +75,6 @@ const versionId = Type.String({ pattern: "^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-
 const readFields = {
   blocks: Type.Optional(Type.String({ pattern: blockPattern })),
   pages: Type.Optional(Type.String({ pattern: "^[1-9][0-9]{0,3}(?:-[1-9][0-9]{0,3})?$" })),
-  max_chars: Type.Optional(Type.Integer({ minimum: 500, maximum: 12_000 })),
 };
 // Keep an object as the tool schema for providers that require an object at the root.
 export const readSchema = Type.Object({
@@ -87,8 +95,11 @@ const validDate = (input: string | undefined) => {
 
 export function filingArgs(name: string, value: unknown): Dict {
   if (!isFilingName(name)) throw new Failure("refused");
-  const args = record(value);
-  if (!args || Object.values(args).some(v => typeof v === "string" && (!v.trim() || /[\u0000-\u001f\u007f]/u.test(v)))) throw new Failure("arguments");
+  const given = record(value);
+  // Added below to a read, and accepted back so that checked arguments can be checked again.
+  const { response_format: format, ...args } = given ?? {};
+  if (format !== undefined && (name !== "read_filing" || format !== "detailed")) throw new Failure("arguments");
+  if (!given || Object.values(args).some(v => typeof v === "string" && (!v.trim() || /[\u0000-\u001f\u007f]/u.test(v)))) throw new Failure("arguments");
   if (name === "search_filings" && Value.Check(searchSchema, args)) {
     const { q, filed_from, filed_to } = args;
     if (q.trim().length >= 2 && validDate(filed_from) && validDate(filed_to) &&
@@ -106,27 +117,123 @@ export function filingArgs(name: string, value: unknown): Dict {
       const [first, last = first] = pages.split("-").map(Number);
       if (first > last || last - first > 1) throw new Failure("arguments");
     }
-    return { max_chars: 12_000, ...args, ...(version ? { version_id: version.toLowerCase() } : {}) };
+    // The size limit of a detailed answer is higher: more whole blocks arrive in one read.
+    return { response_format: "detailed", ...args, ...(version ? { version_id: version.toLowerCase() } : {}) };
   }
   throw new Failure("arguments");
 }
 
+const actions = ["edit", "discover", "wait", "authenticate", "ask", "stop"] as const;
+const reasons = ["unknown_key", "required", "type", "enum", "format", "range", "conflict", "limit"] as const;
+/** One refused argument. The provider's sentences are not kept, and a suggestion only when it is a pinned name or value. */
+export type RefusedArgument = { path: string; reason: typeof reasons[number]; suggestion?: string };
+/** The coded error of a refused tool call. A code this client does not know is kept; an unknown action means stop. */
+export type Refusal = {
+  code: string; action: typeof actions[number]; retryable: boolean; arguments: RefusedArgument[];
+  operation?: string; status?: number; retryAfterMs?: number;
+};
+
+type Inputs = Readonly<Record<string, object | undefined>>;
+const inputs: Record<string, Inputs> = Object.fromEntries(contract.map(tool => [tool.name, tool.inputSchema.properties]));
+const allowedValues = (argument: unknown): string[] => { const values = record(argument)?.enum; return Array.isArray(values) ? values.map(String) : []; };
+const pinnedWords = new Set(Object.values(inputs).flatMap(tool => Object.entries(tool).flatMap(([name, argument]) => [name, ...allowedValues(argument)])));
+const matching = (value: unknown, pattern: RegExp): string | undefined => typeof value === "string" && pattern.test(value) ? value : undefined;
+const natural = (value: unknown): number | undefined => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+function readRefusal(value: unknown): Refusal {
+  const error = record(value);
+  const code = matching(error?.code, /^[a-z][a-z0-9_]{0,63}$/u);
+  if (!error || !code) throw new Failure("malformed");
+  const action = actions.find(known => known === error.action) ?? "stop";
+  return {
+    code, action, retryable: action === "wait" && error.retryable === true,
+    operation: matching(error.operation_id, /^\w{1,64}$/u),
+    status: natural(error.status), retryAfterMs: natural(error.retry_after_ms),
+    arguments: (Array.isArray(error.errors) ? error.errors : []).slice(0, 8).flatMap(entry => {
+      const issue = record(entry);
+      const reason = reasons.find(known => known === issue?.reason);
+      const path = matching(issue?.path, /^(?:\/[\w.~-]{1,64}){1,8}$/u);
+      return reason && path ? [{ path, reason, ...(pinnedWords.has(String(issue?.suggestion)) ? { suggestion: String(issue?.suggestion) } : {}) }] : [];
+    }),
+  };
+}
+
+/**
+ * The one reading of a tool result: a success with its `state`, or a coded refusal. A refusal is also read from the
+ * JSON text when the host passes text only; a success never is, because its text is a rendering without the envelope.
+ * A read whose second step was refused is that refusal: these clients need the whole answer.
+ */
+export function toolEnvelope(result: unknown): { success: Dict; refusal?: undefined } | { success?: undefined; refusal: Refusal } {
+  const envelope = record(result);
+  if (!envelope || (envelope.isError !== undefined && typeof envelope.isError !== "boolean") ||
+      (envelope.resultType !== undefined && envelope.resultType !== "complete")) throw new Failure("malformed");
+  const structured = record(envelope.structuredContent);
+  if (envelope.isError !== true) {
+    if (structured?.ok !== true || (structured.state !== "complete" && structured.state !== "partial")) throw new Failure("malformed");
+    const refusedSteps = Object.values(record(structured.errors) ?? {});
+    if (refusedSteps.length === 0) return { success: structured };
+    if (structured.state !== "partial") throw new Failure("malformed");
+    return { refusal: readRefusal(refusedSteps[0]) };
+  }
+  const first = Array.isArray(envelope.content) ? record(envelope.content[0]) : undefined;
+  let text: Dict | undefined;
+  try { text = first?.type === "text" ? record(JSON.parse(String(first.text))) : undefined; } catch { /* not the coded error */ }
+  if (structured && text && !isDeepStrictEqual(structured, text)) throw new Failure("malformed");
+  const failed = structured ?? text;
+  if (!failed) throw new Failure("refused");
+  if (failed.ok !== false) throw new Failure("malformed");
+  return { refusal: readRefusal(failed.error) };
+}
+
+/** One page of a list. `kept` is set when the server shortened the page and withheld the cursor: ask again with this limit. */
+export function listPage(payload: Dict, limit: number): { rows: unknown[]; complete: boolean; cursor: string | null; kept?: number } {
+  const { data: rows, has_more: more, next_cursor: next, truncation } = payload;
+  const cursor = typeof next === "string" && next ? next : null;
+  if (!Array.isArray(rows) || rows.length > limit || typeof more !== "boolean" || (next != null && !cursor)) throw new Failure("malformed");
+  if (payload.state === "partial") {
+    const cut = record(truncation);
+    if (!cut || cut.returned !== rows.length || !rows.length || !more || cursor) throw new Failure("malformed");
+    return { rows, complete: false, cursor, kept: rows.length };
+  }
+  if (truncation !== undefined || (more && !cursor)) throw new Failure("malformed");
+  return { rows, complete: !more && !cursor, cursor };
+}
+
+const failureOf = new Map<string, keyof typeof messages>(Object.entries({
+  unauthorized: "credentials", forbidden: "denied", plan_required: "denied",
+  insufficient_credits: "limit", free_ip_credits_exhausted: "limit", rate_limited: "limit", free_ip_rate_limited: "limit",
+  unknown_parameter: "arguments", invalid_parameter: "arguments", cursor_mismatch: "arguments", restart_required: "arguments",
+  ambiguous_name: "missing", not_found: "missing", not_covered: "missing", excluded: "missing", result_too_large: "size",
+} as const));
+
+/** What to change, said in our words: only argument names and values of the pinned contract are repeated. */
+function fixFor(name: FilingName, refusal: Refusal): string {
+  if (refusal.code === "result_too_large") return name === "read_filing" ? "Ask for fewer blocks or one page." : "Ask for fewer rows.";
+  if (refusal.action === "wait" && refusal.retryAfterMs !== undefined) return `Wait ${Math.ceil(refusal.retryAfterMs / 1000)} s before asking again.`;
+  return refusal.arguments.flatMap(({ path, reason, suggestion = "" }) => {
+    const field = path.slice(1);
+    if (reason === "unknown_key") return Object.hasOwn(inputs[name], suggestion) ? [`Use the argument ${suggestion}.`] : ["Remove the unknown argument."];
+    if (!Object.hasOwn(inputs[name], field)) return [];
+    if (reason === "required") return [`Add ${field}.`];
+    const allowed = allowedValues(inputs[name][field]);
+    if (reason === "enum" && allowed.length) return [`Set ${field} to ${allowed.includes(suggestion) ? suggestion : allowed.join(" or ")}.`];
+    return [`Correct ${field}.`];
+  }).join(" ");
+}
+
 const outputSchemas = Object.fromEntries(contract.map(tool => [tool.name, Type.Unsafe(tool.outputSchema)]));
 export function filingPayload(name: FilingName, result: unknown, args?: Dict): Dict {
-  const envelope = record(result);
-  if (!envelope) throw new Failure("malformed");
   const operation = { search_filings: "searchFilings", list_filings: "listFilings", read_filing: "getDocumentVersion" }[name];
   const operations = name === "read_filing" && args?.accession ? ["getFiling", operation] : [operation];
-  if (envelope.isError === true) {
-    const first = Array.isArray(envelope.content) ? record(envelope.content[0]) : undefined;
-    const match = first?.type === "text" && typeof first.text === "string" ? /^Error (\d{3})(?: \([\w-]+\))? from (\w+):/u.exec(first.text) : null;
-    if (match && operations.includes(match[2])) throw httpFailure(Number(match[1]));
-    throw new Failure("refused");
+  const { success, refusal } = toolEnvelope(result);
+  if (refusal) {
+    // A refusal of an operation this read never runs says nothing about this read.
+    if (refusal.operation !== undefined && !operations.includes(refusal.operation)) throw new Failure("refused", refusal);
+    const code = failureOf.get(refusal.code) ?? (["unavailable", "internal"].includes(refusal.code) ? httpFailure(refusal.status ?? 503).code : "refused");
+    throw new Failure(code, refusal, fixFor(name, refusal));
   }
-  if (envelope.isError !== undefined && envelope.isError !== false) throw new Failure("malformed");
-  const data = record(envelope.structuredContent);
-  const returnedOperations = data?.operations;
-  if (!data || !Value.Check(outputSchemas[name], data) || !Array.isArray(returnedOperations) ||
-      returnedOperations.length !== operations.length || !operations.every((step, index) => returnedOperations[index] === step)) throw new Failure("malformed");
-  return data;
+  if (!Value.Check(outputSchemas[name], success)) throw new Failure("malformed");
+  // The filing exists, but none of its documents has a stored text yet.
+  if (operations.length === 2 && isDeepStrictEqual(success.operations, ["getFiling"])) throw new Failure("missing");
+  if (!isDeepStrictEqual(success.operations, operations)) throw new Failure("malformed");
+  return success;
 }

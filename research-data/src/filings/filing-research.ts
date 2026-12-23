@@ -1,5 +1,5 @@
 import { stripVTControlCharacters } from "node:util";
-import { Failure, filingPayload, maxBlocks, record, selectedBlocks, type Dict, type FilingName } from "./filing-contract.ts";
+import { Failure, filingPayload, listPage, maxBlocks, record, selectedBlocks, type Dict, type FilingName } from "./filing-contract.ts";
 
 const blockId = /^b\d{5,8}$/u;
 const maxEvidenceChars = 24_000;
@@ -48,10 +48,9 @@ export class ResearchEvidence {
   receive(name: FilingName, args: Dict, result: unknown): Outcome {
     const payload = filingPayload(name, result, args);
     if (name === "list_filings") {
-      if (!Array.isArray(payload.data) || payload.data.length > Number(args.limit) ||
-          typeof payload.has_more !== "boolean" || (payload.has_more && !payload.next_cursor)) throw new Failure("malformed");
+      const page = listPage(payload, Number(args.limit));
       const forms = typeof args.form === "string" ? args.form.split(",") : undefined;
-      const rows = payload.data.map((value: unknown) => {
+      const rows = page.rows.map(value => {
         const row = record(value);
         const accession = str(row?.accession);
         const form = str(row?.form);
@@ -62,17 +61,17 @@ export class ResearchEvidence {
             (typeof args.filed_from === "string" && filed < args.filed_from) || (typeof args.filed_to === "string" && filed > args.filed_to)) throw new Failure("malformed");
         return { accession, form, filed, report_date: reportDate && /^\d{4}-\d{2}-\d{2}$/u.test(reportDate) ? reportDate : undefined };
       });
-      const incomplete = payload.has_more || Boolean(payload.next_cursor) || record(record(payload.meta)?.coverage)?.state !== "complete";
+      const incomplete = !page.complete || record(record(payload.meta)?.coverage)?.state !== "complete";
       return { status: incomplete ? "incomplete" : rows.length ? "found" : "empty", data: rows };
     }
     if (name === "search_filings") {
-      if (!Array.isArray(payload.data) || payload.data.length > Number(args.limit) ||
-          typeof payload.has_more !== "boolean" || (payload.has_more && !payload.next_cursor)) throw new Failure("malformed");
+      const page = listPage(payload, Number(args.limit));
       const meta = record(payload.meta);
       const index = record(meta?.index);
-      const incomplete = payload.has_more || Boolean(payload.next_cursor) || record(meta?.coverage)?.state !== "complete" ||
+      const incomplete = !page.complete || record(meta?.coverage)?.state !== "complete" ||
         index?.completeness !== "complete" || !Array.isArray(index.reasons) || index.reasons.length !== 0;
-      const hits = payload.data.flatMap((hit: Dict) => {
+      const hits = page.rows.flatMap(value => {
+        const hit = record(value) ?? {};
         const cite = record(hit.citation);
         if (typeof hit.version_id !== "string" || hit.version_id.length !== 36 || cite?.version_id !== hit.version_id) return [];
         const spans = Array.isArray(hit.document_spans) ? hit.document_spans : [];
@@ -83,10 +82,18 @@ export class ResearchEvidence {
         return [{ version_id: hit.version_id, accession: str(cite.accession)?.slice(0, 20), form: str(hit.form)?.slice(0, 20),
           filed: str(hit.filing_date)?.slice(0, 30), blocks: [...new Set(blocks)].slice(0, 20), excerpt: str(hit.text)?.slice(0, 800) }];
       });
-      return { status: incomplete || hits.length !== payload.data.length ? "incomplete" : hits.length ? "found" : "empty", data: hits };
+      return { status: incomplete || hits.length !== page.rows.length ? "incomplete" : hits.length ? "found" : "empty", data: hits };
     }
 
+    // The server keeps whole blocks and says how many of how many: never quote a shortened passage as the passage.
+    if (payload.state !== "complete" || payload.truncation !== undefined) {
+      const cut = record(payload.truncation);
+      const kept = Number.isSafeInteger(cut?.returned) && Number.isSafeInteger(cut?.of) ? `Only ${cut?.returned} of ${cut?.of} parts fit; read fewer blocks per call.` : "";
+      throw new Failure("partial", undefined, kept);
+    }
     const document = record(payload.data);
+    // The server names the block members it leaves out. Without that note a block has to carry its citation.
+    const uncited = /\bcitation\b/u.test(str(record(payload.left_out)?.members) ?? "");
     const version = record(document?.version);
     const selection = record(document?.selection);
     const source = record(document?.source);
@@ -95,23 +102,30 @@ export class ResearchEvidence {
         (args.version_id !== undefined && version.id !== args.version_id) ||
         (args.accession !== undefined && version.accession !== args.accession) ||
         !url || !Array.isArray(document.blocks)) throw new Failure("malformed");
-    if (!selection || selection.status !== "ok" || selection.truncated !== false || selection.next_block || payload.has_more || payload.next_cursor ||
+    if (!selection || selection.status !== "ok" || selection.truncated !== false || selection.next_block || document.cut_members !== undefined || payload.has_more || payload.next_cursor ||
         (args.blocks !== undefined && selection.blocks !== args.blocks) ||
         (args.pages !== undefined && selection.pages !== args.pages)) throw new Failure("partial");
     if (document.blocks.length > maxBlocks) throw new Failure("size");
     const expected = typeof args.blocks === "string" ? selectedBlocks(args.blocks) : undefined;
     const seen = new Set<string>();
+    // Members this reader does not use. A default for any other one would change what a block says without its saying so.
+    const unused = ["footnote_links", "footnote_refs", "page_end", "xbrl"];
+    if (Object.keys(record(document.block_defaults) ?? {}).some(member => !unused.includes(member))) throw new Failure("malformed");
+    // Stated where it changes and on the first block; the answer is one page, so it is carried within it only.
+    let path: unknown;
     const blocks = document.blocks.flatMap((value: unknown) => {
       const block = record(value);
       const citation = record(block?.citation);
       const id = str(block?.id);
-      if (!block || !id || !blockId.test(id) || citation?.block_id !== id || citation.version_id !== version.id || seen.has(id)) throw new Failure("malformed");
+      if (!block || !id || !blockId.test(id) || seen.has(id) || !str(block.kind) ||
+          (block.citation === undefined ? !uncited : citation?.block_id !== id || citation.version_id !== version.id)) throw new Failure("malformed");
       if (expected && !expected.delete(id)) throw new Failure("malformed");
       seen.add(id);
-      if (block.truncated === true) throw new Failure("partial");
+      if (Object.hasOwn(block, "section_path")) path = block.section_path;
+      if (block.truncated === true || block.cut_members !== undefined || record(block.table)?.cut_members !== undefined) throw new Failure("partial");
       const passage = readText(block);
       if (!passage) return [];
-      const section = Array.isArray(block.section_path) ? block.section_path.filter(p => typeof p === "string").join(" / ") : "";
+      const section = Array.isArray(path) ? path.filter(p => typeof p === "string").join(" / ") : "";
       return [{ url, block: id, passage: clean([section, passage].filter(Boolean).join("\n")), substantive: block.kind !== "heading" }];
     });
     if (!blocks.length || expected?.size) throw new Failure("partial");

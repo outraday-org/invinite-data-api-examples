@@ -27,7 +27,7 @@ Set `INVINITE_DATA_API_KEY` and **one model provider key** in `.env`, or export 
 
 | Variable | Required access |
 | --- | --- |
-| `INVINITE_DATA_API_KEY` | Always required: `list_filings`, `search_filings` and `read_filing` on `https://api.data.invinite.com/mcp` |
+| `INVINITE_DATA_API_KEY` | Always required: `list_filings`, `search_filings` and `read_filing` on `https://api.data.invinite.com/mcp/readonly` |
 | `ANTHROPIC_API_KEY` | Required only for `anthropic/...`; API access to the selected Claude model |
 | `OPENAI_API_KEY` | Required only for `openai/...`; API access to the selected GPT model |
 | `GEMINI_API_KEY` | Required only for `google/...`; Google Gemini API access to the selected model |
@@ -75,6 +75,6 @@ npm run agent
 
 ## History
 
-The fixed NVIDIA, Microsoft and Apple demo commands have been retired. Their [task records](tasks/README.md) preserve previous verification, including the distinction between offline fixtures and prior live runs. The [Pi Financial Agent tasklist](tasks/pi-financial-agent/README.md) tracks the new entry point.
+The fixed NVIDIA, Microsoft and Apple demo commands have been retired. Their [task records](tasks/README.md) preserve previous verification, including the distinction between offline fixtures and prior live runs. The [Pi Financial Agent tasklist](tasks/X-pi-financial-agent/README.md) tracks the new entry point.
 
 The branded Apple buybacks HTML preview depended on the retired offline demo. Its capture script is preserved in Git history at `909e5c9`; it is not an active command. The [Invinite mark](assets/invinite-mark.svg) remains available as an asset.

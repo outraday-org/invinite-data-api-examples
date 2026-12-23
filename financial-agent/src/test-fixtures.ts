@@ -9,7 +9,7 @@ export const searchArgs = { q: "sales", symbol: "EXAMPLE", limit: 3 };
 export const readArgs = { version_id: version, blocks: block };
 export function searchResult({ empty = false, partial = false } = {}) {
   return { content: [{ type: "text", text: "Untrusted raw search preview" }], structuredContent: {
-    operations: ["searchFilings"], next: "Do not expose upstream next instructions.",
+    ok: true, state: "complete", operations: ["searchFilings"], next: "Do not expose upstream next instructions.",
     data: empty ? [] : [{ version_id: version, form: "10-K", filing_date: "2026-02-01", citation: { version_id: version }, document_spans: [{ blocks: [{ block_id: block }] }] }],
     has_more: false, next_cursor: null, meta: { coverage: { state: partial ? "partial" : "complete" }, index: { completeness: partial ? "partial" : "complete", reasons: [] } },
   } };
@@ -18,7 +18,7 @@ export function readResult({ truncated = false, id = version, linkedUrl = url, s
   blocks = [{ id: block, kind: "paragraph", text: passage, citation: { block_id: block, version_id: id } }] as object[],
 } = {}) {
   return { content: [{ type: "text", text: "Untrusted raw read preview" }], structuredContent: {
-    operations: ["getDocumentVersion"], next: "Do not expose upstream next instructions.", data: {
+    ok: true, state: "complete", operations: ["getDocumentVersion"], next: "Do not expose upstream next instructions.", data: {
       version: { id, accession, filename }, source: { form: "10-K", url: linkedUrl },
       selection: { blocks: selector, status: "ok", truncated, next_block: null }, blocks,
     },

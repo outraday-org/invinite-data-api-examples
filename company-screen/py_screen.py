@@ -28,6 +28,16 @@ def load_fixture(name: str) -> dict[str, Any]:
     return json.loads((HERE / "fixtures" / name).read_text(encoding="utf-8"))
 
 
+def refusal_of(problem: dict[str, Any]) -> dict[str, Any]:
+    """What a refusal says to do: the code, the kind of next step, and where in the request the problem is."""
+    return {
+        "code": problem["code"],
+        "action": problem["action"],
+        "retryable": problem["retryable"],
+        "paths": [issue.get("path") for issue in problem["errors"]],
+    }
+
+
 def post_raw_screen(base_url: str, body: dict[str, Any], api_key: str) -> tuple[int, str | None, dict[str, Any]]:
     req = urllib.request.Request(
         f"{base_url}/v1/screen?limit=2",
@@ -98,7 +108,7 @@ def run_py_screen_example(
         )
 
         # 5. Reusing the OR page-2 cursor after changing a pin must fail with HTTP 400 cursor_mismatch (0 credits).
-        cursor_pin_change_code: str | None = None
+        cursor_pin_change: dict[str, Any] | None = None
         page1_cursor = mixed_or_pages[0].next_cursor if mixed_or_pages else None
         if isinstance(page1_cursor, str):
             mutated_or = copy.deepcopy(mixed_or_body)
@@ -115,7 +125,8 @@ def run_py_screen_example(
                 assert problem.code == "cursor_mismatch"
                 headers = {k.lower(): v for k, v in (exc.headers or {}).items()}
                 assert headers.get("x-credits-charged") in (None, "0"), "a refused request is never charged"
-                cursor_pin_change_code = problem.code
+                assert problem.action == "edit" and not problem.retryable
+                cursor_pin_change = refusal_of(problem.problem)
             else:
                 raise AssertionError("Expected cursor reuse after pin change to fail with HTTP 400 cursor_mismatch")
 
@@ -140,7 +151,6 @@ def run_py_screen_example(
         assert depth_problem.get("code") == "invalid_parameter"
 
         # 8. Invalid mixed (filters + where): both keys stay on the wire -> HTTP 400 invalid_parameter.
-        invalid_mixed_http_code = ""
         try:
             screen.screen_companies(
                 screen_companies_request=sdk.ScreenCompaniesRequest.from_dict(invalid_mixed_body),
@@ -152,12 +162,11 @@ def run_py_screen_example(
             assert problem.code == "invalid_parameter"
             headers = {k.lower(): v for k, v in (exc.headers or {}).items()}
             assert headers.get("x-credits-charged") in (None, "0"), "a refused request is never charged"
-            invalid_mixed_http_code = problem.code
+            invalid_mixed = refusal_of(problem.problem)
         else:
             raise AssertionError("Expected mixed filters + where to fail with HTTP 400")
 
         # 9. Effective duplicate projection on mixed request -> HTTP 400 invalid_parameter (0 credits).
-        invalid_duplicate_http_code = ""
         try:
             screen.screen_companies(
                 screen_companies_request=sdk.ScreenCompaniesRequest.from_dict(invalid_duplicate_body),
@@ -169,7 +178,7 @@ def run_py_screen_example(
             assert problem.code == "invalid_parameter"
             headers = {k.lower(): v for k, v in (exc.headers or {}).items()}
             assert headers.get("x-credits-charged") in (None, "0"), "a refused request is never charged"
-            invalid_duplicate_http_code = problem.code
+            invalid_duplicate = refusal_of(problem.problem)
         else:
             raise AssertionError("Expected effective duplicate projection to fail with HTTP 400")
 
@@ -209,23 +218,31 @@ def run_py_screen_example(
         "row02QuarterEnd": row02.period_ends.quarterly if row02 and row02.period_ends else None,
         "row02HasQuarterlyRevenue": ("is_total_revenue@quarterly" in row02.values) if row02 else None,
         "row03Margin": row03.values.get("ratio_net_margin_pct") if row03 else None,
-        "cursorPinChangeCode": cursor_pin_change_code,
+        "cursorPinChangeCode": cursor_pin_change["code"] if cursor_pin_change else None,
         "matrixTickers": [row.company.ticker or row.company.cik for row in matrix_page.data],
         "invalidDepthRejectedLocally": invalid_depth_rejected_locally,
         "invalidDepthHttpCode": depth_problem["code"],
-        "invalidMixedHttpCode": invalid_mixed_http_code,
-        "invalidDuplicateHttpCode": invalid_duplicate_http_code,
+        "invalidMixedHttpCode": invalid_mixed["code"],
+        "invalidDuplicateHttpCode": invalid_duplicate["code"],
         "invalidPinRejectedLocally": invalid_pin_rejected_locally,
         "invalidPinHttpCode": pin_problem["code"],
+        "refusals": {
+            "cursorPinChange": cursor_pin_change,
+            "invalidDepth": refusal_of(depth_problem),
+            "invalidMixed": invalid_mixed,
+            "invalidDuplicate": invalid_duplicate,
+            "invalidPin": refusal_of(pin_problem),
+        },
     }
 
 
-def start_stub_subprocess() -> tuple[subprocess.Popen[str], str]:
+def start_stub_subprocess(extra_env: dict[str, str] | None = None) -> tuple[subprocess.Popen[str], str]:
     proc = subprocess.Popen(
         ["node", str(HERE / "stub-server.mjs")],
         stdout=subprocess.PIPE,
         stderr=None,  # inherit: an unread pipe could fill and block the stub; startup errors stay visible
         text=True,
+        env={**os.environ, **(extra_env or {})},
     )
     assert proc.stdout is not None
     line = proc.stdout.readline().strip()

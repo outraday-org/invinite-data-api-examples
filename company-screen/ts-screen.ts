@@ -11,12 +11,14 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   Configuration,
+  type InviniteApiError,
   MetricsApi,
   ResponseError,
   ScreenApi,
   type ScreenCompaniesOperationRequest,
   ScreenCompaniesRequestFromJSON,
   paginate,
+  toApiError,
 } from "@invinite-org/data-api-client";
 import { startStubServer } from "./stub-server.mjs";
 
@@ -26,6 +28,21 @@ const MAX_PAGES = 2;
 function loadFixture(name: string): Record<string, unknown> {
   return JSON.parse(readFileSync(resolve(HERE, "fixtures", name), "utf8")) as Record<string, unknown>;
 }
+
+/** What a refusal says to do: the code, the kind of next step, and where in the request the problem is. */
+interface Refusal {
+  code: string;
+  action: string;
+  retryable: boolean;
+  paths: (string | undefined)[];
+}
+
+const refusalOf = ({ code, action, retryable, errors }: InviniteApiError): Refusal => ({
+  code,
+  action,
+  retryable,
+  paths: (errors ?? []).map((issue) => issue.path),
+});
 
 export interface TsScreenSummary {
   groupedPageCount: number;
@@ -47,13 +64,14 @@ export interface TsScreenSummary {
   invalidMixedHttpCode: string;
   invalidDuplicateHttpCode: string;
   invalidPinHttpCode: string;
+  refusals: Record<string, Refusal | null>;
 }
 
 async function expectScreenHttp400(
   run: () => Promise<unknown>,
   expectedCode: string,
   label: string,
-): Promise<string> {
+): Promise<Refusal> {
   try {
     await run();
     assert.fail(`Expected ${label} to fail with HTTP 400 ${expectedCode}`);
@@ -61,10 +79,10 @@ async function expectScreenHttp400(
     assert.ok(error instanceof ResponseError, `Expected ResponseError for ${label}`);
     assert.equal(error.response.status, 400);
     assert.ok([null, "0"].includes(error.response.headers.get("x-credits-charged")), "a refused request is never charged");
-    const problem = (await error.response.json()) as { code?: string };
-    const code = problem.code ?? "";
-    assert.equal(code, expectedCode);
-    return code;
+    const problem = await toApiError(error);
+    assert.ok(problem, `Expected a problem answer for ${label}`);
+    assert.equal(problem.code, expectedCode);
+    return refusalOf(problem);
   }
 }
 
@@ -123,12 +141,12 @@ export async function runTsScreenExample(
   }
 
   // 5. Reusing the OR page-2 cursor after changing a pin must fail with HTTP 400 cursor_mismatch (0 credits).
-  let cursorPinChangeCode: string | null = null;
+  let cursorPinChange: Refusal | null = null;
   const page1Cursor = mixedOrPages[0]?.next_cursor;
   if (typeof page1Cursor === "string") {
     const mutatedOrBody = structuredClone(mixedOrBody);
     mutatedOrBody.sort = { field: "is_total_revenue", basis: "ttm", direction: "desc" };
-    cursorPinChangeCode = await expectScreenHttp400(
+    cursorPinChange = await expectScreenHttp400(
       () =>
         screen.screenCompanies({
           screenCompaniesRequest: ScreenCompaniesRequestFromJSON(mutatedOrBody),
@@ -156,7 +174,7 @@ export async function runTsScreenExample(
   }
   assert.equal(invalidDepthRejectedLocally, true, "TS SDK must reject depth-4 where locally");
 
-  async function invalidScreenCode(invalidBody: Record<string, unknown>): Promise<string> {
+  async function invalidScreenRefusal(invalidBody: Record<string, unknown>): Promise<Refusal> {
     const response = await fetch(new URL("/v1/screen?limit=2", baseUrl), {
       method: "POST",
       headers: {
@@ -167,14 +185,14 @@ export async function runTsScreenExample(
     });
     assert.equal(response.status, 400);
     assert.ok([null, "0"].includes(response.headers.get("x-credits-charged")), "a refused request is never charged");
-    const problem = (await response.json()) as { code?: string };
-    assert.equal(problem.code, "invalid_parameter");
-    return problem.code;
+    const problem = await toApiError(new ResponseError(response));
+    assert.equal(problem?.code, "invalid_parameter");
+    return refusalOf(problem);
   }
-  const invalidDepthHttpCode = await invalidScreenCode(invalidDepthBody);
+  const invalidDepth = await invalidScreenRefusal(invalidDepthBody);
 
   // 8. Invalid mixed (filters + where): forwarded on wire without dropping either key -> HTTP 400.
-  const invalidMixedHttpCode = await expectScreenHttp400(
+  const invalidMixed = await expectScreenHttp400(
     () =>
       screen.screenCompanies({
         screenCompaniesRequest: ScreenCompaniesRequestFromJSON(invalidMixedBody),
@@ -185,7 +203,7 @@ export async function runTsScreenExample(
   );
 
   // 9. Effective duplicate projection on mixed request -> HTTP 400 invalid_parameter (0 credits).
-  const invalidDuplicateHttpCode = await expectScreenHttp400(
+  const invalidDuplicate = await expectScreenHttp400(
     () =>
       screen.screenCompanies({
         screenCompaniesRequest: ScreenCompaniesRequestFromJSON(invalidDuplicateBody),
@@ -196,7 +214,7 @@ export async function runTsScreenExample(
   );
 
   // 10. Exercise the HTTP refusal directly: a strict SDK rejects this pin before dispatch.
-  const invalidPinHttpCode = await invalidScreenCode(invalidPinBody);
+  const invalidPin = await invalidScreenRefusal(invalidPinBody);
 
   for (const page of [...groupedPages, mixedAndPage, ...mixedOrPages]) {
     for (const row of page.data) {
@@ -223,13 +241,14 @@ export async function runTsScreenExample(
     row02QuarterEnd: quarterEnd == null ? quarterEnd : quarterEnd.toISOString().slice(0, 10),
     row02HasQuarterlyRevenue: row02 ? Object.hasOwn(row02.values, "is_total_revenue@quarterly") : null,
     row03Margin: row03?.values.ratio_net_margin_pct ?? null,
-    cursorPinChangeCode,
+    cursorPinChangeCode: cursorPinChange?.code ?? null,
     matrixTickers: matrixPage.data.map((row) => row.company.ticker ?? row.company.cik),
     invalidDepthRejectedLocally,
-    invalidDepthHttpCode,
-    invalidMixedHttpCode,
-    invalidDuplicateHttpCode,
-    invalidPinHttpCode,
+    invalidDepthHttpCode: invalidDepth.code,
+    invalidMixedHttpCode: invalidMixed.code,
+    invalidDuplicateHttpCode: invalidDuplicate.code,
+    invalidPinHttpCode: invalidPin.code,
+    refusals: { cursorPinChange, invalidDepth, invalidMixed, invalidDuplicate, invalidPin },
   };
 }
 

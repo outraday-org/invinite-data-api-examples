@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DataRefusal } from '@invinite-examples/research-data/budget';
+import { Failure } from '@invinite-examples/research-data/filing-contract';
 import { domainTools, loadMethodology, restrictedResources, JOB_LIMITS } from './native-extension.ts';
 import { contentDigest } from './data/provenance.ts';
 import { PI_ROUTE } from './model-route.ts';
@@ -35,6 +36,21 @@ test('consumed manifest digest and actual tool text bytes are enforced without a
   const oversized = { status: 'found', synthetic: true, text: 'x'.repeat(JOB_LIMITS.resultBytes + 1) };
   const bounded = domainTools({ research: { call: async () => oversized }, provenance: async (_name, value) => ({ data: value, sources: [], manifest: { id: 'synthetic-manifest', sha256: contentDigest(value) } }) }, signal);
   await assert.rejects(bounded.tools.find(entry => entry.name === 'get_financials')!.execute('too-large', args, signal), /tool_result_budget/);
+});
+test('a filing read the model can correct says how; other failures stay unnamed and nothing is fatal', async () => {
+  const signal = new AbortController().signal; let failure = new Failure('size'); let calls = 0;
+  const domain = domainTools({ research: { call: async () => { calls += 1; throw failure; } }, provenance: async () => assert.fail('no evidence') }, signal);
+  const read = domain.tools.find(entry => entry.name === 'read_filing')!; const args = { accession: '0000000001-26-000001', pages: '1' };
+  for (const [code, named] of [['size', /data_response_size/], ['partial', /data_incomplete/], ['malformed', /research_unavailable/]] as const) { failure = new Failure(code); await assert.rejects(read.execute(code, args, signal), named); }
+  await assert.rejects(read.execute('range', { ...args, pages: '1-9' }, signal), /data_arguments_invalid/); assert.equal(calls, 3); assert.equal(domain.failure(), undefined);
+});
+test('an oversized read is named and not fatal; the model is offered only arguments the adapter accepts', async () => {
+  const signal = new AbortController().signal;
+  const domain = domainTools({ research: { call: async () => { throw new DataRefusal('response_size'); } }, provenance: async () => assert.fail('no evidence') }, signal);
+  const args = { company: '0000000001', period: 'annual', fiscal_year: 2026, as_of: '2026-12-15' };
+  await assert.rejects(domain.tools.find(entry => entry.name === 'get_financials')!.execute('large', args, signal), /data_response_size/); assert.equal(domain.failure(), undefined);
+  const read = JSON.stringify(domain.tools.find(entry => entry.name === 'read_filing')!.parameters);
+  for (const refused of ['section', 'piece_from', 'response_format', 'max_chars']) assert.equal(read.includes(refused), false);
 });
 test('partial evidence carries host coverage requirements; named quota is fatal without another read', async () => {
   let calls = 0; let quota = false; const signal = new AbortController().signal;

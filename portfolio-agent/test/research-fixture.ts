@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import contract from '@invinite-examples/research-data/filing-tool-contract' with { type: 'json' };
+import financialContract from '../src/data/financial-tool-contract.json' with { type: 'json' };
 
-/** Invented transport/financial fixtures aligned with the candidate 20.0.0 MCP catalog and canonical proof contract. No live data. */
+/** Invented transport/financial fixtures aligned with the pinned MCP contract and the the tool's short formulas. No live data. */
 export const syntheticSourceCell = (overrides: Record<string, unknown> = {}) => ({
   version_ref: '10000000-2000-4000-8000-500000000001',
   table: 'Consolidated Statements of Operations',
@@ -33,170 +34,12 @@ export const syntheticDirectFact = (overrides: Record<string, unknown> = {}) => 
   ...overrides,
 });
 
-export const syntheticWeightedSharesProof = (cik = '0000000001') => ({
-  version: 1,
-  method: 'duration_weighted_residual_average',
-  quality: 'calculated',
-  source_kind: 'calculation',
-  proof_status: 'complete',
-  reason_codes: [],
-  target: { start_date: '2025-10-01', end_date: '2025-12-31', days: 92 },
-  unit_kind: 'shares',
-  unit: 'shares',
-  currency: null,
-  scale: 0,
-  expression: {
-    op: 'divide',
-    args: [
-      {
-        op: 'subtract',
-        args: [
-          { op: 'multiply', args: [{ ref: 'fy_shares' }, { constant: '365', unit: 'days' }] },
-          { op: 'multiply', args: [{ ref: 'ytd9m_shares' }, { constant: '273', unit: 'days' }] },
-        ],
-      },
-      { constant: '92', unit: 'days' },
-    ],
-  },
-  operands: [
-    {
-      ref: 'fy_shares',
-      source_id: `${Number(cik)}|is_weighted_average_shares_basic|annual|2025|4`,
-      issuer_cik: cik,
-      accession: `${cik}-26-000001`,
-      form: '10-K',
-      source_kind: 'xbrl',
-      period: { start_date: '2025-01-01', end_date: '2025-12-31', days: 365 },
-      effective_date: null,
-      raw_value: '1804000000',
-      unit_kind: 'shares',
-      unit: 'shares',
-      currency: null,
-      scale: 0,
-      split_adjustment: null,
-      sign_adjustment: null,
-      normalized_value: '1804000000',
-      coefficient: { numerator: '365', denominator: '92' },
-      contribution: { numerator: '658460000000', denominator: '92' },
-      precision: -6,
-      quality: 'reported',
-      source_cell: syntheticSourceCell({ row: 'Weighted-average basic shares', printed_text: '1,804', scale: 6 }),
-    },
-    {
-      ref: 'ytd9m_shares',
-      source_id: `${Number(cik)}|is_weighted_average_shares_basic|ytd|2025|3`,
-      issuer_cik: cik,
-      accession: `${cik}-25-000003`,
-      form: '10-Q',
-      source_kind: 'xbrl',
-      period: { start_date: '2025-01-01', end_date: '2025-09-30', days: 273 },
-      effective_date: null,
-      raw_value: '1815000000',
-      unit_kind: 'shares',
-      unit: 'shares',
-      currency: null,
-      scale: 0,
-      split_adjustment: null,
-      sign_adjustment: null,
-      normalized_value: '1815000000',
-      coefficient: { numerator: '-273', denominator: '92' },
-      contribution: { numerator: '-495495000000', denominator: '92' },
-      precision: -6,
-      quality: 'reported',
-      source_cell: syntheticSourceCell({ row: 'Weighted-average basic shares', column: '9M 2025', printed_text: '1,815', scale: 6 }),
-    },
-  ],
-  result: '1771358696',
-  rounding: { mode: 'ROUND_HALF_EVEN', scale: 0 },
-  uncertainty: { half_ulp_bound: '3500000', method: 'linear_ulp', disclosed_precision: -6 },
-});
-
-export const syntheticNestedEpsFact = (cik = '0000000001') => ({
-  value: 2,
-  quality: 'calculated',
-  source_kind: 'calculation',
-  proof_status: 'complete',
-  reason_codes: [],
-  unit_kind: 'per_share',
-  unit: 'USD/shares',
-  currency: 'USD',
-  scale: 0,
-  source_cell: null,
+/** A calculated value as the tool states it: the method and the expression in words, without the operands. */
+export const syntheticCalculatedEpsFact = (cik = '0000000001', overrides: Record<string, unknown> = {}) => syntheticDirectFact({
+  value: 2, quality: 'calculated', source_kind: 'calculation', unit_kind: 'per_share', unit: 'USD/shares', source_cell: null, html_tag_id: null,
   fact_id: `${Number(cik)}|is_basic_eps|quarterly|2025|4`,
-  formula: {
-    version: 1,
-    method: 'basic_eps_ratio',
-    quality: 'calculated',
-    source_kind: 'calculation',
-    proof_status: 'complete',
-    reason_codes: [],
-    target: { start_date: '2025-10-01', end_date: '2025-12-31', days: 92 },
-    unit_kind: 'per_share',
-    unit: 'USD/shares',
-    currency: 'USD',
-    scale: 0,
-    expression: {
-      op: 'divide',
-      args: [{ ref: 'q4_net_income' }, { ref: 'q4_basic_shares' }],
-    },
-    operands: [
-      {
-        ref: 'q4_net_income',
-        source_id: `${Number(cik)}|is_net_income|quarterly|2025|4`,
-        issuer_cik: cik,
-        accession: `${cik}-26-000001`,
-        form: '10-K',
-        source_kind: 'xbrl',
-        period: { start_date: '2025-10-01', end_date: '2025-12-31', days: 92 },
-        effective_date: null,
-        raw_value: '3542717392',
-        unit_kind: 'money',
-        unit: 'USD',
-        currency: 'USD',
-        scale: 0,
-        split_adjustment: null,
-        sign_adjustment: null,
-        normalized_value: '3542717392',
-        coefficient: null,
-        contribution: null,
-        precision: -6,
-        quality: 'reported',
-        source_cell: syntheticSourceCell({ row: 'Net income', column: 'Q4 2025', printed_text: '3,542.7', scale: 6 }),
-      },
-      {
-        ref: 'q4_basic_shares',
-        source_id: `${Number(cik)}|is_weighted_average_shares_basic|quarterly|2025|4`,
-        issuer_cik: cik,
-        accession: `${cik}-26-000001`,
-        form: '10-K',
-        source_kind: 'calculation',
-        period: { start_date: '2025-10-01', end_date: '2025-12-31', days: 92 },
-        effective_date: null,
-        raw_value: '1771358696',
-        unit_kind: 'shares',
-        unit: 'shares',
-        currency: null,
-        scale: 0,
-        split_adjustment: null,
-        sign_adjustment: null,
-        normalized_value: '1771358696',
-        coefficient: null,
-        contribution: null,
-        precision: -6,
-        quality: 'calculated',
-        source_cell: null,
-        nested_proof: syntheticWeightedSharesProof(cik),
-      },
-    ],
-    result: '2.00',
-    rounding: { mode: 'ROUND_HALF_EVEN', scale: 2 },
-    uncertainty: { half_ulp_bound: '0.01', method: 'ratio_bounds', disclosed_precision: -2 },
-  },
-  accession: `${cik}-26-000001`,
-  html_tag_id: null,
-  parent_id: null,
-  value_as_reported: null,
-  split_factor: null,
+  formula: { method: 'basic_eps_ratio', expression: 'q4_net_income ÷ q4_basic_shares' },
+  accession: `${cik}-26-000001`, ...overrides,
 });
 
 export const syntheticNonUsdHtmlRow = () => ({
@@ -231,81 +74,7 @@ export const syntheticNonUsdHtmlRow = () => ({
           scale: 6,
           source_cell: null,
           fact_id: '9|is_net_income|quarterly|2025|4',
-          formula: {
-            version: 1,
-            method: 'cumulative_residual_difference',
-            quality: 'calculated',
-            source_kind: 'calculation',
-            proof_status: 'complete',
-            reason_codes: [],
-            target: { start_date: '2025-10-01', end_date: '2025-12-31', days: 92 },
-            unit_kind: 'money',
-            unit: 'EUR',
-            currency: 'EUR',
-            scale: 6,
-            expression: {
-              op: 'subtract',
-              args: [{ ref: 'fy_eur' }, { ref: 'ytd9m_html_eur' }],
-            },
-            operands: [
-              {
-                ref: 'fy_eur',
-                source_id: '9|is_net_income|annual|2025|4',
-                issuer_cik: '0000000009',
-                accession: '0000000009-26-000001',
-                form: '20-F',
-                source_kind: 'xbrl',
-                period: { start_date: '2025-01-01', end_date: '2025-12-31', days: 365 },
-                effective_date: null,
-                raw_value: '210000000',
-                unit_kind: 'money',
-                unit: 'EUR',
-                currency: 'EUR',
-                scale: 6,
-                split_adjustment: null,
-                sign_adjustment: null,
-                normalized_value: '210000000',
-                coefficient: '1',
-                contribution: '210000000',
-                precision: -6,
-                quality: 'reported',
-                source_cell: syntheticSourceCell({ table: 'Consolidated Income Statement', row: 'Profit for the year', column: '2025', printed_text: '210', scale: 6 }),
-              },
-              {
-                ref: 'ytd9m_html_eur',
-                source_id: '9|is_net_income|ytd|2025|3',
-                issuer_cik: '0000000009',
-                accession: '0000000009-25-000006',
-                form: '6-K',
-                source_kind: 'html',
-                period: { start_date: '2025-01-01', end_date: '2025-09-30', days: 273 },
-                effective_date: null,
-                raw_value: '300000000',
-                unit_kind: 'money',
-                unit: 'EUR',
-                currency: 'EUR',
-                scale: 6,
-                split_adjustment: null,
-                sign_adjustment: null,
-                normalized_value: '300000000',
-                coefficient: '-1',
-                contribution: '-300000000',
-                precision: -6,
-                quality: 'reported',
-                source_cell: {
-                  version_ref: '20000000-2000-4000-8000-500000000009',
-                  table: 'Interim Condensed Consolidated Statement of Operations',
-                  row: 'Net income (loss)',
-                  column: 'Nine Months Ended September 30, 2025',
-                  printed_text: '300',
-                  scale: 6,
-                },
-              },
-            ],
-            result: '-90000000',
-            rounding: { mode: 'ROUND_HALF_EVEN', scale: 0 },
-            uncertainty: { half_ulp_bound: '1000000', method: 'linear_ulp', disclosed_precision: -6 },
-          },
+          formula: { method: 'cumulative_residual_difference', expression: 'fy_eur - ytd9m_html_eur' },
           accession: '0000000009-26-000001',
           html_tag_id: null,
           parent_id: null,
@@ -330,7 +99,7 @@ export const syntheticFinancialRow = () => ({
   source: {
     accession: '0000000001-26-000001',
     form: '10-K',
-    filed_at: '2026-01-01T00:00:00.000Z',
+    filed_at: '2026-01-01T00:00:00Z',
     restated: false,
     is_preliminary: false,
   },
@@ -343,10 +112,26 @@ export const syntheticFinancialRow = () => ({
   },
 });
 
+/** What a value has where it does not say otherwise. */
+export const syntheticDefaults = () => ({
+  unit: 'USD', currency: 'USD', unit_kind: 'money',
+  by_quality: {
+    reported: { source_kind: 'xbrl', proof_status: 'complete', reason_codes: [] as string[] },
+    calculated: { source_kind: 'calculation', proof_status: 'complete', reason_codes: [] as string[] },
+    estimated: { source_kind: 'calculation', proof_status: 'complete', reason_codes: ['estimated_share_count'] },
+    null: { source_kind: null, proof_status: 'partial', reason_codes: ['insufficient_evidence'] },
+  },
+});
+
+export const syntheticLeftOut = () => ({ members: 'null or empty members; a member named in defaults only where a cell differs', formula: 'operands and nested proofs: explain_fact' });
+
 export const syntheticFinancialReply = (rows: unknown[] = [syntheticFinancialRow()]) => ({
   structuredContent: {
+    ok: true,
+    state: 'complete',
     operations: ['getStandardizedFinancialsDetailed'],
-    data: rows,
+    data: rows.map(row => ({ defaults: syntheticDefaults(), ...Object(row) })),
+    left_out: syntheticLeftOut(),
     has_more: false,
     next_cursor: null,
     next: '',
@@ -354,37 +139,8 @@ export const syntheticFinancialReply = (rows: unknown[] = [syntheticFinancialRow
   content: [{ type: 'text', text: 'Untrusted preview, not evidence' }],
 });
 
-/** Candidate 20.0.0 MCP catalog `get_financials` tool shape (matching reference/data-mcp-tools.snapshot.json). */
-export const syntheticFinancialTool = () => ({
-  name: 'get_financials',
-  title: 'Financial statements',
-  inputSchema: {
-    type: 'object',
-    $schema: 'https://json-schema.org/draft/2020-12/schema',
-    properties: {
-      company: { type: 'string', minLength: 1 },
-      statement: { default: 'all', type: 'string', enum: ['all', 'income-statement', 'balance-sheet', 'cash-flow'] },
-      period: { default: 'annual', type: 'string', enum: ['annual', 'quarterly', 'ytd', 'ttm'] },
-      basis: { default: 'standardized', type: 'string', enum: ['standardized', 'as_reported'] },
-      view: { default: 'summary', type: 'string', enum: ['summary', 'detailed', 'presentation'] },
-      fiscal_year: { type: 'integer', minimum: -9007199254740991, maximum: 9007199254740991 },
-      fiscal_quarter: { type: 'integer', minimum: 1, maximum: 4 },
-      fiscal_year_from: { type: 'integer', minimum: -9007199254740991, maximum: 9007199254740991 },
-      fiscal_year_to: { type: 'integer', minimum: -9007199254740991, maximum: 9007199254740991 },
-      as_of: { type: 'string' },
-      filing: { type: 'string' },
-      reported_only: { type: 'boolean' },
-      display_sign: { type: 'string', enum: ['as_filed', 'cash_flow_direction'] },
-      limit: { default: 4, type: 'integer', minimum: 1, maximum: 200 },
-      cursor: { type: 'string' },
-      response_format: { default: 'concise', type: 'string', enum: ['concise', 'detailed'] },
-      max_chars: { type: 'integer', minimum: 500, maximum: 200000 },
-    },
-    required: ['company'],
-  },
-  outputSchema: contract[0].outputSchema,
-  annotations: contract[0].annotations,
-});
+/** The pinned `get_financials` tool as a server lists it, with its prose. */
+export const syntheticFinancialTool = () => ({ title: 'Financial statements', description: 'Untrusted tool description', ...structuredClone(financialContract) });
 
 /** Representative candidate MCP catalog including unselected tools that must remain uncallable. */
 export const syntheticCandidateCatalog = () => [
@@ -392,19 +148,19 @@ export const syntheticCandidateCatalog = () => [
   syntheticFinancialTool(),
   { name: 'explain_fact', inputSchema: { type: 'object', properties: { fact_id: { type: 'string' } }, required: ['fact_id'] }, outputSchema: contract[0].outputSchema, annotations: contract[0].annotations },
   { name: 'screen_companies', inputSchema: { type: 'object', properties: { basis: { type: 'string' } } }, outputSchema: contract[0].outputSchema, annotations: contract[0].annotations },
-  { name: 'call_api', inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] }, outputSchema: contract[0].outputSchema, annotations: contract[0].annotations },
+  { name: 'call_api', inputSchema: { type: 'object', properties: { operation_id: { type: 'string' } }, required: ['operation_id'] }, outputSchema: contract[0].outputSchema, annotations: contract[0].annotations },
 ];
 
 export function syntheticResearchTransport(options: { reply?: () => unknown; catalog?: () => unknown[] } = {}) {
   let requests = 0; let toolStatus = 200;
   const fetcher: typeof fetch = async (input, init) => {
-    assert.equal(String(input), 'https://api.data.invinite.com/mcp'); assert.equal(init?.redirect, 'error');
+    assert.equal(String(input), 'https://api.data.invinite.com/mcp/readonly'); assert.equal(init?.redirect, 'error');
     assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer synthetic-key'); requests += 1;
     if (init?.method === 'GET') return new Response(null, { status: 405 });
     const request = JSON.parse(String(init?.body));
     if (request.method.startsWith('notifications/')) return new Response(null, { status: 202 });
     const reply = (value: unknown) => Response.json({ jsonrpc: '2.0', id: request.id, result: value });
-    if (request.method === 'initialize') return reply({ protocolVersion: request.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'synthetic', version: '20.0.0' } });
+    if (request.method === 'initialize') return reply({ protocolVersion: request.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'synthetic', version: '3.0.0' } });
     if (request.method === 'tools/list') return reply({ tools: options.catalog ? options.catalog() : syntheticCandidateCatalog() });
     if (toolStatus !== 200) return new Response('private-canary', { status: toolStatus });
     return reply(options.reply ? options.reply() : syntheticFinancialReply());

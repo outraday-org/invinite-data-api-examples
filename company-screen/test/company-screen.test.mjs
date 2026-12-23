@@ -5,6 +5,7 @@ import {
   MetricsApi,
   ScreenApi,
   ScreenCompaniesRequestFromJSON,
+  toApiError,
 } from "@invinite-org/data-api-client";
 import { loadFixture, runHttpScreenExample } from "../http-screen.mjs";
 import { startStubServer } from "../stub-server.mjs";
@@ -83,6 +84,7 @@ describe("company-screen offline stub checks (HTTP + TypeScript SDK)", () => {
       assert.equal(summary.invalidDepthCode, "invalid_parameter");
       assert.equal(summary.invalidDuplicateCode, "invalid_parameter");
       assert.equal(summary.invalidPinCode, "invalid_parameter");
+      assert.deepEqual(summary.refusals, loadFixture("refusals.expected.json").refusals);
 
       const groupedFixture = loadFixture("grouped-where.json");
       const flatFixture = loadFixture("flat-and.json");
@@ -173,6 +175,7 @@ describe("company-screen offline stub checks (HTTP + TypeScript SDK)", () => {
       assert.equal(summary.invalidMixedHttpCode, "invalid_parameter");
       assert.equal(summary.invalidDuplicateHttpCode, "invalid_parameter");
       assert.equal(summary.invalidPinHttpCode, "invalid_parameter");
+      assert.deepEqual(summary.refusals, loadFixture("refusals.expected.json").refusals);
 
       const groupedFixture = loadFixture("grouped-where.json");
       const flatFixture = loadFixture("flat-and.json");
@@ -293,6 +296,29 @@ describe("company-screen offline stub checks (HTTP + TypeScript SDK)", () => {
       delete dropped.where.and[1].basis;
       assert.throws(() => assertMixedOverridesPreserved(dropped, "and"));
     } finally {
+      await stub.close();
+    }
+  });
+
+  it("keeps members a later API version adds to a problem, and its nested issues, through the SDK", async () => {
+    process.env.STUB_PROBLEM_EXTRA = JSON.stringify({ future_member: { kept: true } });
+    const stub = await startStubServer();
+    try {
+      const screen = new ScreenApi(new Configuration({ basePath: stub.baseUrl, accessToken: "invd_local_stub" }));
+      const request = ScreenCompaniesRequestFromJSON(loadFixture("invalid-duplicate-effective.json"));
+      const refused = await screen.screenCompanies({ screenCompaniesRequest: request, limit: 2 }).then(() => undefined, (error) => error);
+      const problem = await toApiError(refused);
+      assert.equal(problem.code, "invalid_parameter");
+      assert.equal(problem.action, "edit");
+      assert.equal(problem.retryable, false);
+      assert.equal(problem.response.headers.get("x-credits-charged"), "0");
+      assert.deepEqual(problem.body.future_member, { kept: true });
+      assert.equal(problem.errors.length, 1);
+      assert.equal(problem.errors[0].path, "/columns");
+      assert.deepEqual(problem.errors[0].future_member, { kept: true });
+      assert.ok(problem.errors[0].remedy.length > 0);
+    } finally {
+      delete process.env.STUB_PROBLEM_EXTRA;
       await stub.close();
     }
   });

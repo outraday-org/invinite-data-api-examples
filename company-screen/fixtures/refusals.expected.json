@@ -1,0 +1,45 @@
+{
+  "about": "What each refused request says, equal over HTTP, TypeScript and Python. The API answers these requests with the same code, action and paths.",
+  "refusals": {
+    "cursorPinChange": {
+      "code": "cursor_mismatch",
+      "action": "edit",
+      "retryable": false,
+      "paths": [
+        "/cursor"
+      ]
+    },
+    "invalidDepth": {
+      "code": "invalid_parameter",
+      "action": "edit",
+      "retryable": false,
+      "paths": [
+        "/where/and/0/or/0/and/0"
+      ]
+    },
+    "invalidMixed": {
+      "code": "invalid_parameter",
+      "action": "edit",
+      "retryable": false,
+      "paths": [
+        "/where"
+      ]
+    },
+    "invalidDuplicate": {
+      "code": "invalid_parameter",
+      "action": "edit",
+      "retryable": false,
+      "paths": [
+        "/columns"
+      ]
+    },
+    "invalidPin": {
+      "code": "invalid_parameter",
+      "action": "edit",
+      "retryable": false,
+      "paths": [
+        "/where/and/0"
+      ]
+    }
+  }
+}

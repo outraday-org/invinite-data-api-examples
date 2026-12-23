@@ -17,6 +17,9 @@ const MAX_PAGES = 2;
 /** A refused request costs nothing: production sends no credits header on it, the stub sends 0. */
 const assertNotCharged = (header) => assert.ok(header === null || header === "0", `refused request charged ${header}`);
 
+/** What a refusal says to do: the code, the kind of next step, and where in the request the problem is. */
+const refusalOf = ({ code, action, retryable, errors }) => ({ code, action, retryable, paths: errors.map((issue) => issue.path) });
+
 export function loadFixture(name) {
   return JSON.parse(readFileSync(resolve(HERE, "fixtures", name), "utf8"));
 }
@@ -110,7 +113,7 @@ export async function runHttpScreenExample(
   }
 
   // 5. Reusing the OR page-2 cursor after changing a pin must fail with 400 cursor_mismatch (0 credits).
-  let cursorPinChangeCode = null;
+  let cursorPinChange = null;
   const page1Cursor = mixedOrPages[0]?.next_cursor;
   if (typeof page1Cursor === "string") {
     const mutatedOrBody = structuredClone(mixedOrBody);
@@ -119,7 +122,7 @@ export async function runHttpScreenExample(
     assert.equal(mismatch.status, 400);
     assert.equal(mismatch.payload.code, "cursor_mismatch");
     assertNotCharged(mismatch.creditsCharged);
-    cursorPinChangeCode = mismatch.payload.code;
+    cursorPinChange = refusalOf(mismatch.payload);
   }
 
   // 6. Mixed-period GET /v1/metrics/matrix comparison (one metric on two pinned periods and the default).
@@ -168,12 +171,19 @@ export async function runHttpScreenExample(
     row02QuarterEnd: row02?.period_ends?.quarterly,
     row02HasQuarterlyRevenue: row02 ? Object.hasOwn(row02.values, "is_total_revenue@quarterly") : null,
     row03Margin: row03?.values?.ratio_net_margin_pct ?? null,
-    cursorPinChangeCode,
+    cursorPinChangeCode: cursorPinChange?.code ?? null,
     matrixTickers: matrixRes.payload.data.map((row) => row.company.ticker),
     invalidMixedCode: invalidMixed.payload.code,
     invalidDepthCode: invalidDepth.payload.code,
     invalidDuplicateCode: invalidDuplicate.payload.code,
     invalidPinCode: invalidPin.payload.code,
+    refusals: {
+      cursorPinChange,
+      invalidDepth: refusalOf(invalidDepth.payload),
+      invalidMixed: refusalOf(invalidMixed.payload),
+      invalidDuplicate: refusalOf(invalidDuplicate.payload),
+      invalidPin: refusalOf(invalidPin.payload),
+    },
   };
 }
 

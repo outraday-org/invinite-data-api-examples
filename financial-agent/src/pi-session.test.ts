@@ -84,7 +84,7 @@ test("real Pi CLI uses one scoped session for independent questions and a follow
   });
   assert.deepEqual([exit, connections, sessions, closed], [0, 1, 1, 2]);
   assert.equal(errors, "");
-  assert.deepEqual(calls, [{ name: "search_filings", args: searchArgs }, { name: "read_filing", args: { max_chars: 12000, ...readArgs } },
+  assert.deepEqual(calls, [{ name: "search_filings", args: searchArgs }, { name: "read_filing", args: { response_format: "detailed", ...readArgs } },
     { name: "search_filings", args: { limit: 10, q: "pension expense", symbol: "OTHER" } }]);
   assert.match(out, /\[load_skill\] loaded/u);
   assert.match(out, /no matches \(complete page\)/u);

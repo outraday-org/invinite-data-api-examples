@@ -21,7 +21,8 @@ with synthetic records; opt-in live runs print `"mode": "live"`.
 | [`fixtures/invalid-mixed.json`](fixtures/invalid-mixed.json) | Invalid request combining `filters` and `where` (HTTP 400 `invalid_parameter`, 0 credits). Mixed periods do not allow combining `filters` and `where`. |
 | [`fixtures/invalid-depth.json`](fixtures/invalid-depth.json) | Invalid depth-4 `where` tree (rejected locally by both SDKs and HTTP 400 `invalid_parameter` over raw HTTP). |
 | [`fixtures/invalid-duplicate-effective.json`](fixtures/invalid-duplicate-effective.json) | Invalid mixed request projecting the same effective `(field, basis)` twice (`{ field: "is_total_revenue", basis: "ttm" }` plus bare `"is_total_revenue"` under `basis: "ttm"`; HTTP 400 `invalid_parameter`, 0 credits). |
-| [`fixtures/invalid-unrecognized-pin.json`](fixtures/invalid-unrecognized-pin.json) | Invalid mixed request using `"default"` as a wire pin basis (the `20.0.0` TypeScript and Python SDKs reject it locally; over HTTP it answers 400 `invalid_parameter` with 0 credits). |
+| [`fixtures/invalid-unrecognized-pin.json`](fixtures/invalid-unrecognized-pin.json) | Invalid mixed request using `"default"` as a wire pin basis (the TypeScript and Python SDKs reject it locally; over HTTP it answers 400 `invalid_parameter` with 0 credits). |
+| [`fixtures/refusals.expected.json`](fixtures/refusals.expected.json) | What each refused request says: `code`, `action`, `retryable` and the JSON Pointer of every issue, equal over HTTP, TypeScript and Python. |
 
 ## Mixed-period key rules
 
@@ -37,9 +38,18 @@ with synthetic records; opt-in live runs print `"mode": "live"`.
 
 ## SDK version pinning
 
-`package.json` (`^20.0.1`) and `requirements.txt` (`>=20.0.1,<21.0.0`) use the published Data SDK 20.0.1, the first
-release with per-use period pins in both the TypeScript and the Python request models. `pnpm install` and
+`package.json` (`^20.1.0`) and `requirements.txt` (`>=20.1.0,<21.0.0`) use the published Data SDK 20.1.0, the first
+release with typed problems (`action`, `retryable`, `errors[].path`) in both SDKs. `pnpm install` and
 `pip install -r requirements.txt` fetch them from npm and PyPI.
+
+## Reading a refusal
+
+A refused request answers `application/problem+json`. Decide on `code` and `action` (`edit`, `discover`, `wait`,
+`authenticate`, `ask`, `stop`), never on a sentence. `retryable` is about the unchanged request. Each entry of `errors`
+names one problem with a JSON Pointer `path` such as `/where/and/0` and a `remedy`. Keep members you do not know.
+
+- TypeScript: `const problem = await toApiError(error)`.
+- Python: `problem = as_api_error(exc)` from `invinite_data_api.errors`.
 
 ## Run offline (default, local stub)
 
@@ -66,7 +76,7 @@ cd company-screen
 2. Page 2 replays the exact same POST body as Page 1 with `cursor=<next_cursor>`, stopping at the terminal page (`has_more: false`); changing any pin while reusing a cursor fails with `400 cursor_mismatch` and `X-Credits-Charged: 0`.
 3. Emitted wire bodies and decoded Matrix query strings are compared across HTTP, TypeScript SDK, and Python SDK (not just type signatures); every leaf, column, and sort pin is asserted on the wire so a dropped override fails the suite.
 4. Mixed-period rows preserve `default_basis`, `period_ends` (`null` for unavailable bases), absent missing numeric values, real `0` values, and `field@basis` keys in `values` and `value_flags`.
-5. Invalid fixtures (`invalid-mixed`, `invalid-depth`, `invalid-duplicate-effective`, `invalid-unrecognized-pin`) return HTTP 400 `invalid_parameter` with `X-Credits-Charged: 0`; both SDKs reject depth-4 trees locally, and the invalid pin is sent over raw HTTP so local SDK rejection cannot hide the server response.
+5. Invalid fixtures (`invalid-mixed`, `invalid-depth`, `invalid-duplicate-effective`, `invalid-unrecognized-pin`) return HTTP 400 `invalid_parameter` with `X-Credits-Charged: 0`; both SDKs reject depth-4 trees locally, and the invalid pin is sent over raw HTTP so local SDK rejection cannot hide the server response. All three clients read the same `code`, `action` and issue paths, and both SDKs keep members of a problem they do not know.
 
 ## Opt-in live run (authorized only, capped at 2 pages)
 

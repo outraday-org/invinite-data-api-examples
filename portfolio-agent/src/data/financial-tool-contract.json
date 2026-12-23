@@ -1,0 +1,284 @@
+{
+  "name": "get_financials",
+  "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "company": {
+        "type": "string",
+        "minLength": 1
+      },
+      "statement": {
+        "default": "all",
+        "type": "string",
+        "enum": [
+          "all",
+          "income-statement",
+          "balance-sheet",
+          "cash-flow"
+        ]
+      },
+      "period": {
+        "default": "annual",
+        "type": "string",
+        "enum": [
+          "annual",
+          "quarterly",
+          "ytd",
+          "ttm"
+        ]
+      },
+      "basis": {
+        "default": "standardized",
+        "type": "string",
+        "enum": [
+          "standardized",
+          "as_reported"
+        ]
+      },
+      "view": {
+        "default": "summary",
+        "type": "string",
+        "enum": [
+          "summary",
+          "detailed",
+          "presentation"
+        ]
+      },
+      "metrics": {
+        "type": "string",
+        "minLength": 1
+      },
+      "fiscal_year": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      },
+      "fiscal_quarter": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4
+      },
+      "fiscal_year_from": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      },
+      "fiscal_year_to": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      },
+      "as_of": {
+        "type": "string"
+      },
+      "filing": {
+        "type": "string"
+      },
+      "reported_only": {
+        "type": "boolean"
+      },
+      "display_sign": {
+        "type": "string",
+        "enum": [
+          "as_filed",
+          "cash_flow_direction"
+        ]
+      },
+      "limit": {
+        "default": 4,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50
+      },
+      "cursor": {
+        "type": "string"
+      },
+      "piece_from": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "response_format": {
+        "default": "concise",
+        "type": "string",
+        "enum": [
+          "concise",
+          "detailed"
+        ]
+      }
+    },
+    "required": [
+      "company"
+    ]
+  },
+  "outputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "partial"
+            ]
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": {}
+                }
+              },
+              {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {}
+              }
+            ]
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {}
+          },
+          "truncation": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {}
+          },
+          "errors": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {}
+          },
+          "retry": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
+            }
+          },
+          "continuations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
+            }
+          },
+          "pieces": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {}
+          },
+          "left_out": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {}
+          },
+          "next": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "state",
+          "operations",
+          "data",
+          "next"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": false
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string",
+                "enum": [
+                  "edit",
+                  "discover",
+                  "wait",
+                  "authenticate",
+                  "ask",
+                  "stop"
+                ]
+              },
+              "retryable": {
+                "type": "boolean"
+              },
+              "remedy": {
+                "type": "string"
+              },
+              "origin": {
+                "type": "string",
+                "enum": [
+                  "api",
+                  "tool"
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "action",
+              "retryable",
+              "remedy"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "ok",
+          "error"
+        ],
+        "additionalProperties": false
+      }
+    ]
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  }
+}

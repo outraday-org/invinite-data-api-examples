@@ -16,12 +16,27 @@ source string must not inherit the smaller policy-JSON envelope by accident.
 Only supported standardized detailed annual/quarterly financials are exposed beside
 the filing roster. Search/list results are discovery, never numeric passage proof.
 Read evidence keeps exact SEC issuer/archive/version/block identity; missing fiscal
-periods/units remain unknown. `researchPolicy.outputSchemas` derives from the SAME
-pinned filing-envelope contract its financial catalog verifier already requires; no
+periods/units remain unknown. `financial-tool-contract.json` pins the whole `get_financials`
+tool (input, output, annotations); the filing contract pins the other three. Both feed
+`researchPolicy.outputSchemas` and the catalog verifier; no
 remote output schema reaches the SDK default AJV compiler before catalog admission.
 The neutral transport's supported interpreted validator rejects unknown/reference
 schemas, while existing per-family payload validators remain authoritative. An as-of read uses today's rules and split basis: it is
-not a reconstructed historical dataset vintage. No backend DB or alternate paid feed.
+not a reconstructed historical dataset vintage. The server
+states members most values share once (`defaults`): `resolveRow` writes them out per value
+and refuses a value whose quality or member has no default; never guess one. A long answer
+comes in pages of statement lines: the connector reads on (at most five billed reads, each
+from the same job budget) and joins them, or refuses by name (`response_size`,
+`financial_pages_changed`, `read_budget`). Formula operands are not in the answer: the short
+formula is the provider's statement, never a checked proof. Coded refusals become
+`DataRefusal` codes in ONE table (`REFUSALS`); no refusal leads to another source. Both JSON
+pins come from `scripts/generate-financial-contract.ts`, which derives the resolved row
+from the published one. No backend DB or alternate paid feed.
+
+The optional Massive fallback (`fallback-mcp.ts`) starts only a binary the operator names:
+`config.massiveMcpBin`, else `MASSIVE_MCP_BIN`. Without one it is off; there is no default path.
+The child gets PATH, HOME, TMPDIR and its own key only. Failures are fixed codes
+(`massive_mcp_error`, `massive_mcp_unavailable`, `sec_edgar_unavailable`), never provider text.
 
 News uses the PUBLIC `/v1/stream` channel `news`, not an internal registry channel.
 Only explicit bounded issuer subscriptions are constructed. REST catch-up persists

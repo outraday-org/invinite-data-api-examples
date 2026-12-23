@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { connectFilingData, verifyCatalog } from "@invinite-examples/research-data/transport";
 import contract from "@invinite-examples/research-data/filing-tool-contract" with { type: "json" };
+import { Failure, type FilingName } from "@invinite-examples/research-data/filing-contract";
+import { answer } from "@invinite-examples/research-data/test-support/consumer-fixtures";
 import { readArgs, readResult, searchArgs, searchResult } from "./test-fixtures.ts";
 
 function server({ pages = [{ tools: contract }] as { tools: typeof contract; nextCursor?: string }[], status = 200,
@@ -11,7 +13,7 @@ function server({ pages = [{ tools: contract }] as { tools: typeof contract; nex
   const started = Promise.withResolvers<AbortSignal>();
   let page = 0;
   const fetcher: typeof fetch = async (input, init) => {
-    assert.equal(String(input), "https://api.data.invinite.com/mcp");
+    assert.equal(String(input), "https://api.data.invinite.com/mcp/readonly");
     assert.equal(init?.redirect, "error");
     assert.equal(new Headers(init.headers).get("authorization"), "Bearer offline-data");
     if (init.method === "GET") return new Response(null, { status: 405 });
@@ -53,7 +55,7 @@ test("real Streamable HTTP client discovers both pages and only dispatches valid
   try {
     await assert.rejects(data.call("write_trade" as never, {}, signal()), { code: "refused" });
     for (const invalid of [{ q: " " }, { q: "ab", limit: 50 }, { q: "ab", cursor: "any" }, { q: "x".repeat(257) },
-      { q: "sales", extra: "secret" }, { q: "sales", filed_from: "2026-02-31" }]) {
+      { q: "sales", extra: "secret" }, { q: "sales", max_chars: 12000 }, { q: "sales", filed_from: "2026-02-31" }]) {
       await assert.rejects(data.call("search_filings", invalid, signal()), { code: "arguments" });
     }
     await assert.rejects(data.call("read_filing", { version_id: "guess" }, signal()), { code: "arguments" });
@@ -64,7 +66,7 @@ test("real Streamable HTTP client discovers both pages and only dispatches valid
     assert.deepEqual(await data.call("read_filing", readArgs, signal()), readResult());
     assert.deepEqual(requests.map(request => request.method), ["initialize", "notifications/initialized", "tools/list", "tools/list", "tools/call", "tools/call"]);
     assert.deepEqual(requests.slice(-2).map(request => request.params), [
-      { name: "search_filings", arguments: searchArgs }, { name: "read_filing", arguments: { ...readArgs, max_chars: 12000 } },
+      { name: "search_filings", arguments: searchArgs }, { name: "read_filing", arguments: { ...readArgs, response_format: "detailed" } },
     ]);
   } finally { await data.close(); }
 });
@@ -109,7 +111,7 @@ test("safe failures distinguish HTTP status, tool refusal, malformed result and 
   }
   for (const [options, code] of [
     [{ result: { isError: true, content: [{ type: "text", text: "private error" }] } }, "refused"],
-    [{ result: { content: [], structuredContent: { operations: ["searchFilings"], data: "bad", next: "" } } }, "malformed"],
+    [{ result: { content: [], structuredContent: { ...searchResult().structuredContent, data: "bad" } } }, "malformed"],
     [{ raw: () => new Response("x".repeat(513 * 1024), { headers: { "content-type": "application/json" } }) }, "size"],
   ] as const) {
     const data = await connectFilingData("offline-data", signal(), server(options).fetcher);
@@ -118,20 +120,35 @@ test("safe failures distinguish HTTP status, tool refusal, malformed result and 
   }
 });
 
-test("a tool-level quota, rate or delivery refusal never triggers another billable call", async () => {
-  for (const [status, reason, code] of [
-    [402, "insufficient_credits", "limit"],
-    [429, "rate_limited", "limit"],
-    [503, "unavailable", "transport"],
-  ] as const) {
-    const { fetcher, requests } = server({
-      result: { isError: true, content: [{ type: "text", text: `Error ${status} (${reason}) from searchFilings: upstream detail` }] },
-    });
+/** A real refusal, as the server writes it for `operation`. */
+function refusedCall(id: string, operation: string, issues?: object[]) {
+  const reply = answer(id);
+  const { error } = reply.structuredContent as { error: Record<string, unknown> };
+  Object.assign(error, { operation_id: operation, detail: "upstream detail", remedy: "upstream remedy", ...(issues ? { errors: issues } : {}) });
+  return { ...reply, content: [{ type: "text", text: JSON.stringify(reply.structuredContent) }] };
+}
+
+test("a coded tool refusal never triggers another billable call and never repeats upstream text", async () => {
+  for (const [id, code] of [["insufficient_credits", "limit"], ["rate_limited", "limit"], ["api_maintenance", "transport"], ["permission_refused", "denied"], ["unknown_future_code", "refused"]] as const) {
+    const { fetcher, requests } = server({ result: refusedCall(id, "searchFilings") });
     const data = await connectFilingData("offline-data", signal(), fetcher);
     try {
-      await assert.rejects(data.call("search_filings", searchArgs, signal()), { code });
+      await assert.rejects(data.call("search_filings", searchArgs, signal()), (error: unknown) => error instanceof Failure && error.code === code && !/upstream/u.test(error.message));
       assert.equal(requests.filter(request => request.method === "tools/call").length, 1);
     } finally { await data.close(); }
+  }
+});
+
+test("structured issues become a fix a person can follow", async () => {
+  for (const [name, args, issues, message] of [
+    ["search_filings", searchArgs, [{ path: "/mode", reason: "enum", suggestion: "literal" }], "Invalid filing tool arguments. Set mode to literal."],
+    ["search_filings", searchArgs, [{ path: "/filed_from", reason: "format" }, { path: "/simbol", reason: "unknown_key", suggestion: "symbol" }], "Invalid filing tool arguments. Correct filed_from. Use the argument symbol."],
+    ["read_filing", readArgs, [{ path: "/blocks", reason: "format" }], "Invalid filing tool arguments. Correct blocks."],
+  ] as [FilingName, object, object[], string][]) {
+    const operation = name === "read_filing" ? "getDocumentVersion" : "searchFilings";
+    const data = await connectFilingData("offline-data", signal(), server({ result: refusedCall("tool_validation", operation, issues) }).fetcher);
+    try { await assert.rejects(data.call(name, args, signal()), { code: "arguments", message }); }
+    finally { await data.close(); }
   }
 });
 

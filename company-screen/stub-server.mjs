@@ -5,6 +5,8 @@
  * and never falls back to production. Validates period overrides, effective duplicates,
  * unrecognized pins, and cursor-to-body binding, and captures emitted requests so HTTP,
  * TypeScript and Python clients can assert exact wire bodies and decoded query parameters.
+ * Refusals have the shape of the API's `application/problem+json` answers. `STUB_PROBLEM_EXTRA`
+ * (a JSON object) adds members a client does not know yet to a problem and to its issue.
  */
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
@@ -188,41 +190,44 @@ function validateLeafBasis(leaf, state) {
   return null;
 }
 
-function validateWhereTree(node, depth = 1, state = { leaves: 0, hasPin: false, usedBases: new Set() }) {
+/** The refused node as the API names it: `where.and[0]`. */
+function validateWhereTree(node, state, param = "where", depth = 1) {
+  const refuse = (detail, at = param) => ({ param: at, detail });
   if (typeof node !== "object" || node === null || Array.isArray(node)) {
-    return "where must be an object with a single 'and' or 'or' key.";
+    return refuse("where must be an object with a single 'and' or 'or' key.");
   }
   const keys = Object.keys(node);
   if (keys.length !== 1 || (keys[0] !== "and" && keys[0] !== "or")) {
-    return "where group objects must have exactly one recognized key: 'and' or 'or'.";
+    return refuse("where group objects must have exactly one recognized key: 'and' or 'or'.");
   }
   if (depth > MAX_GROUP_DEPTH) {
-    return `where exceeds maximum group depth of ${MAX_GROUP_DEPTH}.`;
+    return refuse(`${param}: where nests at most ${MAX_GROUP_DEPTH} group levels including the root.`);
   }
   const children = node[keys[0]];
   if (!Array.isArray(children) || children.length === 0 || children.length > MAX_LEAVES) {
-    return `where groups must contain between 1 and ${MAX_LEAVES} children.`;
+    return refuse(`where groups must contain between 1 and ${MAX_LEAVES} children.`);
   }
-  for (const child of children) {
+  for (const [index, child] of children.entries()) {
+    const at = `${param}.${keys[0]}[${index}]`;
     if (typeof child !== "object" || child === null || Array.isArray(child)) {
-      return "where children must be filter predicates or nested groups.";
+      return refuse("where children must be filter predicates or nested groups.", at);
     }
     if ("and" in child || "or" in child) {
-      const nestedError = validateWhereTree(child, depth + 1, state);
+      const nestedError = validateWhereTree(child, state, at, depth + 1);
       if (nestedError) return nestedError;
     } else if (typeof child.field !== "string" || typeof child.op !== "string") {
-      return "where leaf predicates must specify string 'field' and 'op'.";
+      return refuse("where leaf predicates must specify string 'field' and 'op'.", at);
     } else if (REGISTRATION_ONLY_FIELDS.has(child.field)) {
-      return `Registration-only field '${child.field}' is never eligible for Company Screen.`;
+      return refuse(`Registration-only field '${child.field}' is never eligible for Company Screen.`, at);
     } else {
       const basisError = validateLeafBasis(child, state);
-      if (basisError) return basisError;
+      if (basisError) return refuse(basisError, at);
       if (!Object.hasOwn(child, "basis") && !IDENTITY_FIELDS.has(child.field)) {
         state.usesDefault = true;
       }
       state.leaves += 1;
       if (state.leaves > MAX_LEAVES) {
-        return `where exceeds maximum of ${MAX_LEAVES} filter predicates in total.`;
+        return refuse(`where exceeds maximum of ${MAX_LEAVES} filter predicates in total.`);
       }
     }
   }
@@ -235,7 +240,7 @@ function validateScreenBody(body) {
   }
   for (const key of Object.keys(body)) {
     if (REGISTRATION_ONLY_PARAMS.has(key)) {
-      return { error: { code: "invalid_parameter", param: key, detail: "Registration-only subjects cannot enter Company Screen." } };
+      return { error: { code: "invalid_parameter", param: "body", detail: `Unknown body property ${key}: registration-only subjects cannot enter Company Screen.` } };
     }
   }
   if (Object.hasOwn(body, "limit") || Object.hasOwn(body, "cursor")) {
@@ -271,9 +276,9 @@ function validateScreenBody(body) {
   const state = { leaves: 0, hasPin: false, usesDefault: false, usedBases: new Set() };
 
   if (hasWhere) {
-    const whereError = validateWhereTree(body.where, 1, state);
+    const whereError = validateWhereTree(body.where, state);
     if (whereError) {
-      return { error: { code: "invalid_parameter", param: "where", detail: whereError } };
+      return { error: { code: "invalid_parameter", ...whereError } };
     }
   }
   if (hasFilters) {
@@ -717,15 +722,29 @@ function sendProblem(res, status, { code, param, detail }) {
     "X-Credits-Charged": "0",
     "X-Request-Id": "req_stub_invalid",
   });
+  const mismatch = code === "cursor_mismatch";
+  const remedy = mismatch
+    ? "Send the cursor only with the filters it was issued for, or start again without a cursor."
+    : "Check the parameter against the operation's reference.";
+  const docsUrl = `https://data.invinite.com/docs/errors#${code}`;
+  // `where.and[0]` is `/where/and/0` as a JSON Pointer.
+  const path = `/${param.replaceAll(/\[(\d+)\]/g, ".$1").replaceAll(".", "/")}`;
+  const extra = JSON.parse(process.env.STUB_PROBLEM_EXTRA ?? "{}");
   res.end(
     JSON.stringify({
-      type: `https://data.invinite.com/docs/errors#${code}`,
-      title: code === "cursor_mismatch" ? "Cursor mismatch" : "Invalid parameter",
+      type: docsUrl,
+      title: mismatch ? "Cursor mismatch" : "Invalid parameter",
       status,
+      detail,
       code,
       param,
-      detail,
+      errors: [{ param, code, detail, ...(mismatch ? { reason: "conflict" } : {}), path, remedy, ...extra }],
+      remedy,
+      action: status === 404 ? "discover" : "edit",
+      retryable: false,
       request_id: "req_stub_invalid",
+      docs_url: docsUrl,
+      ...extra,
     }),
   );
 }

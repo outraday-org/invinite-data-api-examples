@@ -10,8 +10,10 @@
     "./budget": "./src/budget.ts",
     "./filing-contract": "./src/filings/filing-contract.ts",
     "./filing-research": "./src/filings/filing-research.ts",
-    "./filing-tool-contract": "./src/filings/filing-tool-contract.json"
+    "./filing-tool-contract": "./src/filings/filing-tool-contract.json",
+    "./contract-source": "./scripts/contract-source.ts",
+    "./test-support/consumer-fixtures": "./test/consumer-fixtures.ts"
   },
-  "scripts": { "test": "node --test src/*.test.ts" },
+  "scripts": { "test": "node --test \"src/**/*.test.ts\" scripts/*.test.ts" },
   "dependencies": { "@modelcontextprotocol/sdk": "1.32.2", "typebox": "1.3.27" }
 }

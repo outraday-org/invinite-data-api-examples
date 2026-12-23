@@ -11,7 +11,8 @@ import contract from "./filings/filing-tool-contract.json" with { type: "json" }
 import { Failure, filingArgs, filingPayload, httpFailure, safeFailure } from "./filings/filing-contract.ts";
 
 const origin = "https://api.data.invinite.com";
-const mcpUrl = `${origin}/mcp`;
+/** The read-only surface: the server itself refuses changes there, whatever a client asks for. */
+export const mcpUrl = `${origin}/mcp/readonly`;
 const timeout = 20_000;
 const maxBytes = 512 * 1024;
 
@@ -36,11 +37,12 @@ function boundedResponse(response: Response, fail: () => void): Response {
   return new Response(body, response);
 }
 
-function schemaShape(value: unknown): unknown {
+/** A schema without its prose: a reworded description is no contract change. */
+export function schemaShape(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(schemaShape);
   if (value && typeof value === "object") {
     return Object.fromEntries(Object.entries(value)
-      .filter(([key]) => key !== "description")
+      .filter(([key, child]) => key !== "description" || typeof child !== "string") // an argument may have that name
       .map(([key, child]) => [key, schemaShape(child)]));
   }
   return value;
