@@ -21,7 +21,11 @@ authorized end-to-end run confirms that both live audio and transcript work.
    current timed segment or word where available. Clicking a timed passage
    seeks the recording. Manual scrolling can suspend follow without stopping
    audio. Re-enable follow to return to the current passage. Show slides and
-   Q&A alongside the transcript when present. Seek to slides only when timing
+   Q&A alongside the transcript when present. Where the call has an outline
+   (`GET /v1/events/{event_id}/outline`: topics and question titles with times,
+   AI-generated), list it beside the transcript for navigation: a click goes to
+   the passage and does not load the recording. Without one, show no empty
+   panel. Seek to slides only when timing
    is available and confirmed. Published recordings show a **Replay** label.
 3. **Live calls.** Subscribe to `events.live` for the selected event and load the
    authorized HLS URL from the live-audio operation. Follow captions on the
@@ -49,6 +53,7 @@ alone.
 | Calendar | `src/routes/earnings-calendar.tsx` and `src/lib/earnings/calendar-groups.ts` |
 | Event detail | `src/routes/$ticker/earnings-calls/$eventId/index.tsx` |
 | Player | `src/routes/$ticker/earnings-calls/-components/player/` and `src/lib/player/` |
+| Call outline | `src/lib/earnings/call-outline.ts` and `src/routes/$ticker/earnings-calls/-components/tabs/call-outline.tsx` |
 | Follow and timing | `src/lib/earnings/follow-along.ts`, `src/lib/earnings/media-timing.ts`, `src/lib/player/use-follow-scroll.ts` |
 | Live session | `src/routes/$ticker/earnings-calls/-components/live/use-call-live-session.ts` and `src/lib/live/use-live-transcript.ts` |
 
