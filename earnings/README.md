@@ -18,7 +18,9 @@ authorized end-to-end run confirms that both live audio and transcript work.
    results release, periodic report, slides and company webcast where available.
 2. **Recording and Live Follow.** Reuse the dashboard's player behavior for
    play/pause, seeking, speed and elapsed time. The transcript highlights the
-   current timed segment or word where available. Clicking a timed passage
+   current timed segment or word where available. A long speaker turn is shown in
+   paragraphs (`paragraph_offsets` of the turn, Unicode code points into its
+   text; generated breaks, absent = one paragraph). Clicking a timed passage
    seeks the recording. Manual scrolling can suspend follow without stopping
    audio. Re-enable follow to return to the current passage. Show slides and
    Q&A alongside the transcript when present. Where the call has an outline
