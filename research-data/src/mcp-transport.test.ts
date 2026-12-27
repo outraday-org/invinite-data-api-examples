@@ -61,6 +61,24 @@ test("a stale or changed tool contract stops before any call", async () => {
   await assert.rejects(connectFilingData("offline", signal(), server({ tools: argument }).fetcher), { code: "schema" });
 });
 
+test("dual-pin rollout accepts reviewed read_filing pins (with view and facts filters) and rejects unreviewed properties", async () => {
+  const withFactsFilters = structuredClone(contract);
+  Object.assign(withFactsFilters[0].inputSchema.properties, {
+    view: { type: "string", enum: ["text", "headings"] },
+    axis: { type: "string" },
+    member: { type: "string" },
+    period_end_gte: { type: "string" },
+    period_end_lte: { type: "string" },
+    dimensions: { type: "string", enum: ["none", "any"] },
+    is_custom: { type: "boolean" },
+  });
+  await (await connectFilingData("offline", signal(), server({ tools: withFactsFilters }).fetcher)).close();
+
+  const partialUnreviewed = structuredClone(withFactsFilters);
+  Object.assign(partialUnreviewed[0].inputSchema.properties, { unreviewed_flag: { type: "boolean" } });
+  await assert.rejects(connectFilingData("offline", signal(), server({ tools: partialUnreviewed }).fetcher), { code: "schema" });
+});
+
 test("a listed tool outside the three reads is never called", async () => {
   const extra = ["get_financials", "call_api", "prepare_change", "apply_change"].map(name => ({ name, inputSchema: { type: "object" } }));
   const { fetcher, calls } = server({ tools: [...contract, ...extra] });

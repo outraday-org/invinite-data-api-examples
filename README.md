@@ -16,6 +16,7 @@ to each project as its first workflow is verified.
 | [Earnings Calendar and Call Player](earnings/README.md) | Find earnings, play recordings with a synced transcript and follow live calls once the pipeline is enabled. |
 | [Filing Search](filing-search/README.md) | Search SEC filings, open cited passages and tables, and verify an answer in the browser or terminal. |
 | [Insider Holdings and Trades](insider-holdings/README.md) | Follow an insider transaction from the filing to a separate view of the latest reported position. |
+| [Raw XBRL Facts and Notes](raw_xbrl.py) | Fetch a treasury company's Bitcoin holdings over time (`us-gaap:CryptoAssetFairValue`, MSTR) and diff its debt footnote using `XBRLApi` (`--offline` stub supported). |
 
 Each project lives in its own folder and will document how to run it from this
 repository. Keep API keys in the local environment and out of output, recordings

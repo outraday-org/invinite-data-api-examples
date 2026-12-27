@@ -82,12 +82,50 @@ export function pinnedOutputValidator(schemas: readonly unknown[]): { getValidat
     },
   };
 }
+/**
+ * Closed reviewed `read_filing` rollout pins (backend `tasks/2-raw-xbrl-facts-and-notes` task 5):
+ * accepts the exact pinned `filing-tool-contract.json` shape OR the exact reviewed post-rollout `read_filing`
+ * inputSchema (adding `view` and the facts filters `axis`, `member`, `period_end_gte`, `period_end_lte`,
+ * `dimensions`, `is_custom`). No validation is relaxed and no new tools are granted; retire after pin regeneration.
+ */
+const readFilingBase = contract[0];
+const readFilingBaseProps = (readFilingBase.inputSchema as { properties: Record<string, unknown> }).properties;
+const readFilingWithView = {
+  ...readFilingBase,
+  inputSchema: {
+    ...readFilingBase.inputSchema,
+    properties: {
+      ...readFilingBaseProps,
+      view: { type: "string", enum: ["text", "headings"] },
+    },
+  },
+};
+const readFilingWithFactsFilters = {
+  ...readFilingBase,
+  inputSchema: {
+    ...readFilingBase.inputSchema,
+    properties: {
+      ...readFilingBaseProps,
+      view: { type: "string", enum: ["text", "headings"] },
+      axis: { type: "string" },
+      member: { type: "string" },
+      period_end_gte: { type: "string" },
+      period_end_lte: { type: "string" },
+      dimensions: { type: "string", enum: ["none", "any"] },
+      is_custom: { type: "boolean" },
+    },
+  },
+};
+const reviewedToolPins = (expected: typeof contract[number]): readonly unknown[] =>
+  expected.name === "read_filing" ? [expected, readFilingWithView, readFilingWithFactsFilters] : [expected];
+
 export function verifyCatalog(catalog: readonly { name: string; inputSchema?: unknown; outputSchema?: unknown; annotations?: unknown; execution?: { taskSupport?: string } }[]) {
   for (const expected of contract) {
     const tools = catalog.filter(tool => tool.name === expected.name);
     if (tools.length !== 1 || tools[0].execution?.taskSupport === "required") throw new Failure("schema");
     const { name, inputSchema, outputSchema, annotations } = tools[0];
-    if (!isDeepStrictEqual(schemaShape({ name, inputSchema, outputSchema, annotations }), expected)) {
+    const actual = schemaShape({ name, inputSchema, outputSchema, annotations });
+    if (!reviewedToolPins(expected).some(pin => isDeepStrictEqual(actual, pin))) {
       throw new Failure("schema");
     }
   }
