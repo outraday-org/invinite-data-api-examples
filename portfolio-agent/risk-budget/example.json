@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "synthetic": true,
+  "currency": "USD",
+  "nav": 100000.0,
+  "scenarios": [
+    "ai_capex_pullback",
+    "rates_up_200bps",
+    "industrial_recession"
+  ],
+  "limits": {
+    "max_position_weight": 0.10,
+    "max_tag_exposure": 0.25,
+    "tag_limits": {
+      "ai_capex": 0.22
+    },
+    "max_portfolio_stress_loss": 0.12
+  },
+  "positions": [
+    {
+      "id": "POS-NPHX",
+      "symbol": "DEMO-NPHX",
+      "name": "Nordlicht Photonics AG",
+      "market_value": 7000.0,
+      "risk_tags": ["ai_capex", "eu_industrial"],
+      "scenario_losses": {
+        "ai_capex_pullback": 0.42,
+        "rates_up_200bps": 0.20,
+        "industrial_recession": 0.20
+      }
+    },
+    {
+      "id": "POS-KGRD",
+      "symbol": "DEMO-KGRD",
+      "name": "Kestrel Grid Controls Corp.",
+      "market_value": 7000.0,
+      "risk_tags": ["ai_capex", "power_grid"],
+      "scenario_losses": {
+        "ai_capex_pullback": 0.42,
+        "rates_up_200bps": 0.20,
+        "industrial_recession": 0.20
+      }
+    },
+    {
+      "id": "POS-VRBT",
+      "symbol": "DEMO-VRBT",
+      "name": "Verve Thermal Systems AG",
+      "market_value": 7000.0,
+      "risk_tags": ["ai_capex", "rate_sensitive"],
+      "scenario_losses": {
+        "ai_capex_pullback": 0.42,
+        "rates_up_200bps": 0.20,
+        "industrial_recession": 0.20
+      }
+    },
+    {
+      "id": "POS-SLTC",
+      "symbol": "DEMO-SLTC",
+      "name": "Solstice Metrology Ltd.",
+      "market_value": 7000.0,
+      "risk_tags": ["rate_sensitive", "eu_industrial"],
+      "scenario_losses": {
+        "ai_capex_pullback": 0.42,
+        "rates_up_200bps": 0.20,
+        "industrial_recession": 0.20
+      }
+    }
+  ],
+  "candidate": {
+    "id": "POS-AGRS",
+    "symbol": "DEMO-AGRS",
+    "name": "Aurelia Grid Storage Inc.",
+    "action": "entry",
+    "buy_amount": 8000.0,
+    "risk_tags": ["ai_capex", "power_grid"],
+    "scenario_losses": {
+      "ai_capex_pullback": 0.45,
+      "rates_up_200bps": 0.20,
+      "industrial_recession": 0.20
+    }
+  }
+}

@@ -35,6 +35,13 @@ The package remains deliberately marked `private` to prevent accidental publicat
 
 No workflows, deployment, service configuration or account provisioning is added. Operator configuration and all private state remain outside this public package. Task 2 approves public policy separately; earlier private plans are not public defaults.
 
+### Offline research controls
+
+Standalone public skills under `skills/` are manually invoked, offline research controls—they are not loaded or enforced by the pinned runtime, add no new packet actions or contract fields (`entry` and `add` are workflow labels only), store outputs in supplementary research notes, and preserve all bear/base/bull valuation, evidence, cash, sizing, exposure, and owner-approval gates:
+
+- [`skills/reverse-dcf-valuation/SKILL.md`](skills/reverse-dcf-valuation/SKILL.md) — pre-entry / pre-addition Reverse DCF valuation expectation check backed by the offline CLI calculator in [`../research-data/reverse-dcf/README.md`](../research-data/reverse-dcf/README.md).
+- [`skills/risk-budget/SKILL.md`](skills/risk-budget/SKILL.md) — pre-entry / pre-addition Risk Budget & Stress Check (`pass` / `block` / `unknown`) backed by the offline CLI in [`risk-budget/README.md`](risk-budget/README.md) and deterministic rules in [`risk-budget/rules.md`](risk-budget/rules.md).
+
 ## Operator credential names (placeholders only)
 
 The trusted research service may provision only these data credentials; this package

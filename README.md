@@ -17,6 +17,7 @@ to each project as its first workflow is verified.
 | [Filing Search](filing-search/README.md) | Search SEC filings, open cited passages and tables, and verify an answer in the browser or terminal. |
 | [Insider Holdings and Trades](insider-holdings/README.md) | Follow an insider transaction from the filing to a separate view of the latest reported position. |
 | [Raw XBRL Facts and Notes](raw_xbrl.py) | Fetch a treasury company's Bitcoin holdings over time (`us-gaap:CryptoAssetFairValue`, MSTR) and diff its debt footnote using `XBRLApi` (`--offline` stub supported). |
+| [Reverse DCF Calculator](research-data/reverse-dcf/README.md) | Solve for market-implied 5-year revenue CAGR offline with a discount-rate × terminal-growth sensitivity table and a standalone `portfolio-agent` valuation rule. |
 
 Each project lives in its own folder and will document how to run it from this
 repository. Keep API keys in the local environment and out of output, recordings

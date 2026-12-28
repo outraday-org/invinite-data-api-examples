@@ -1,0 +1,65 @@
+{
+  "synthetic": true,
+  "company": {
+    "name": "Meridian Sensor Systems AG",
+    "ticker": "DEMO-MERIDIAN"
+  },
+  "as_of_date": "2026-03-31",
+  "units": {
+    "currency": "USD",
+    "price_currency": "USD",
+    "monetary_scale": "millions",
+    "share_scale": "millions"
+  },
+  "inputs": {
+    "share_price": 84.0,
+    "price_date": "2026-03-31",
+    "shares": 50.0,
+    "net_debt": 300.0,
+    "revenue": 1200.0,
+    "fcf_margins": [0.18, 0.19, 0.20, 0.21, 0.22],
+    "discount_rate": 0.09,
+    "terminal_growth": 0.025
+  },
+  "sensitivity": {
+    "discount_rates": [0.07, 0.08, 0.09, 0.10, 0.11],
+    "terminal_growth_rates": [0.015, 0.02, 0.025, 0.03, 0.035]
+  },
+  "sources": {
+    "share_price": {
+      "label": "Synthetic demo closing quote",
+      "as_of": "2026-03-31",
+      "reference": "Synthetic offline fixture (no real issuer or market quote)"
+    },
+    "shares": {
+      "label": "Synthetic diluted share count",
+      "as_of": "2026-03-31",
+      "reference": "Synthetic offline fixture assumption (50.0M diluted shares)"
+    },
+    "net_debt": {
+      "label": "Synthetic balance sheet net debt",
+      "as_of": "2026-03-31",
+      "reference": "Synthetic offline fixture assumption (total debt minus cash)"
+    },
+    "revenue": {
+      "label": "Synthetic trailing 12-month revenue",
+      "as_of": "2026-03-31",
+      "reference": "Synthetic offline fixture assumption (FY2025 base revenue)"
+    },
+    "fcf_margins": {
+      "label": "Synthetic 5-year explicit FCF margin path",
+      "as_of": "2026-03-31",
+      "reference": "Explicit analyst assumption: 18% expanding 100 bps/yr to 22%"
+    },
+    "discount_rate": {
+      "label": "Synthetic base WACC assumption",
+      "as_of": "2026-03-31",
+      "reference": "Explicit analyst assumption: 9.0% base discount rate"
+    },
+    "terminal_growth": {
+      "label": "Synthetic perpetual growth assumption",
+      "as_of": "2026-03-31",
+      "reference": "Explicit analyst assumption: 2.5% long-run nominal growth"
+    }
+  }
+}
