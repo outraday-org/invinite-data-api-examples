@@ -4,7 +4,8 @@ Fetches:
   1. A treasury company's Bitcoin holdings over time (`us-gaap:CryptoAssetFairValue`, MSTR)
      via `XBRLApi.list_xbrl_facts`.
   2. Its latest debt footnote disclosure via `XBRLApi.list_notes` (`topic="debt"`) and
-     what changed versus the prior period via `XBRLApi.get_note_diff`.
+     what changed versus the prior period via `XBRLApi.get_note_diff`. If notes pagination
+     is truncated, the latest note is unknown and the diff is skipped.
 
 Usage:
   # Live (requires INVINITE_DATA_API_KEY):
@@ -13,6 +14,7 @@ Usage:
   # Offline smoke test against a local stub server (no API key or network required):
   python3 raw_xbrl.py --offline
 """
+
 from __future__ import annotations
 
 import argparse
@@ -21,6 +23,7 @@ import json
 import os
 import sys
 import threading
+from datetime import date
 from typing import Any
 from urllib.parse import urlparse
 
@@ -30,7 +33,7 @@ from invinite_data_api.errors import as_api_error
 DEFAULT_BASE_URL = "https://api.data.invinite.com"
 DEFAULT_COMPANY = "MSTR"
 BITCOIN_CONCEPT = "us-gaap:CryptoAssetFairValue"
-# Bounded page cap per paginated endpoint (1 credit/page -> at most 2 * max_pages + 1 credits total).
+# At one credit per page plus the optional diff, spend at most 2 * max_pages + 1.
 DEFAULT_MAX_PAGES = 5
 DEFAULT_PAGE_LIMIT = 50
 
@@ -148,7 +151,8 @@ OFFLINE_FIXTURES: dict[str, dict[str, Any]] = {
                 "op": "added",
                 "numbers_only": False,
                 "before": None,
-                "after": "In February 2025, the Company issued $2.0 billion aggregate principal amount of 0% Convertible Senior Notes due 2030.",
+                "after": "In February 2025, the Company issued $2.0 billion "
+                "aggregate principal amount of 0% Convertible Senior Notes due 2030.",
             },
             {
                 "op": "changed",
@@ -161,15 +165,23 @@ OFFLINE_FIXTURES: dict[str, dict[str, Any]] = {
 }
 
 
-class _OfflineStubHandler(http.server.BaseHTTPRequestHandler):
-    def do_GET(self) -> None:  # noqa: N802
+class OfflineStubHandler(http.server.BaseHTTPRequestHandler):
+    """Serve example responses without contacting the live API."""
+
+    def lookup(self, path: str) -> dict[str, Any] | None:
+        """Return the fixture for a request path."""
+        return OFFLINE_FIXTURES.get(path)
+
+    def do_GET(self) -> None:
+        """Serve one JSON fixture or a not-found problem."""
         path = urlparse(self.path).path
-        payload = OFFLINE_FIXTURES.get(path)
+        payload = self.lookup(path)
         if payload is None:
             self.send_response(404)
             self.send_header("Content-Type", "application/problem+json")
             self.end_headers()
-            self.wfile.write(json.dumps({"code": "not_found", "detail": f"No stub for {path}"}).encode("utf-8"))
+            problem = {"code": "not_found", "detail": f"No stub for {path}"}
+            self.wfile.write(json.dumps(problem).encode("utf-8"))
             return
         body = json.dumps(payload).encode("utf-8")
         self.send_response(200)
@@ -178,12 +190,12 @@ class _OfflineStubHandler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+    def log_message(self, format: str, *args: object) -> None:
         return
 
 
 def _note_recency_key(note: Any) -> tuple[str, str, str, str]:
-    """Sort key picking the newest note (filing_date desc, period_end desc, accession desc, note_id desc)."""
+    """Pick the latest filing, breaking ties by period end, accession, then note ID."""
     return (
         str(note.filing_date or ""),
         str(note.period_end or ""),
@@ -198,10 +210,13 @@ def run_example(
     *,
     company: str,
     concept: str,
-    as_of: str | None = None,
+    as_of: str | date | None = None,
     max_pages: int = DEFAULT_MAX_PAGES,
     page_limit: int = DEFAULT_PAGE_LIMIT,
 ) -> dict[str, Any]:
+    """Fetch bounded fact and note pages, diffing only a known latest debt note."""
+    if isinstance(as_of, str):
+        as_of = date.fromisoformat(as_of)
     if max_pages < 1:
         raise ValueError("max_pages must be >= 1")
     if page_limit < 1:
@@ -215,7 +230,6 @@ def run_example(
         facts: list[dict[str, Any]] = []
         facts_pages = 0
         facts_cursor: str | None = None
-        facts_truncated = False
         while facts_pages < max_pages:
             facts_resp = xbrl.list_xbrl_facts(
                 company=company,
@@ -227,9 +241,10 @@ def run_example(
             )
             facts_pages += 1
             for row in facts_resp.data or []:
+                period = row.instant or row.period_end
                 facts.append(
                     {
-                        "period": str(row.instant or row.period_end) if (row.instant or row.period_end) else None,
+                        "period": str(period) if period else None,
                         "value": row.value,
                         "value_text": row.value_text,
                         "unit": row.unit,
@@ -242,11 +257,8 @@ def run_example(
             else:
                 facts_cursor = None
                 break
-        if facts_cursor is not None:
-            facts_truncated = True
 
-        # Bounded multi-page traversal for debt notes (list_notes is oldest-first; scan up to max_pages
-        # and select the newest note by filing_date desc, tie-broken by period_end / accession / note_id).
+        # Notes arrive oldest first, so only a complete scan identifies the latest note.
         notes: list[Any] = []
         notes_pages = 0
         notes_cursor: str | None = None
@@ -261,20 +273,17 @@ def run_example(
             )
             notes_pages += 1
             notes.extend(notes_resp.data or [])
-            if notes_resp.has_more and notes_resp.next_cursor:
-                notes_cursor = notes_resp.next_cursor
-            else:
-                notes_cursor = None
+            notes_truncated = notes_resp.has_more
+            if not notes_truncated or not notes_resp.next_cursor:
                 break
-        if notes_cursor is not None:
-            notes_truncated = True
+            notes_cursor = notes_resp.next_cursor
 
         diff_summary: dict[str, Any] | None = None
         diff_changes: list[dict[str, Any]] = []
         latest_note_id: str | None = None
         diff_calls = 0
 
-        if notes:
+        if notes and not notes_truncated:
             latest_note = max(notes, key=_note_recency_key)
             latest_note_id = latest_note.note_id
             diff_resp = xbrl.get_note_diff(note_id=latest_note_id)
@@ -294,7 +303,7 @@ def run_example(
             "pagination": {
                 "max_pages": max_pages,
                 "facts_pages": facts_pages,
-                "facts_truncated": facts_truncated,
+                "facts_truncated": facts_cursor is not None,
                 "notes_pages": notes_pages,
                 "notes_truncated": notes_truncated,
                 "estimated_credits": facts_pages + notes_pages + diff_calls,
@@ -303,24 +312,39 @@ def run_example(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Fetch raw XBRL Bitcoin holdings and debt note diffs.")
+    """Run the live or offline example and emit a JSON result."""
+    parser = argparse.ArgumentParser(
+        description="Fetch raw XBRL Bitcoin holdings and debt note diffs.",
+    )
     parser.add_argument("--company", default=DEFAULT_COMPANY, help="Ticker or CIK (default: MSTR)")
     parser.add_argument("--concept", default=BITCOIN_CONCEPT, help="Prefixed XBRL concept")
-    parser.add_argument("--as-of", default=None, help="Optional YYYY-MM-DD point-in-time cutoff")
+    parser.add_argument(
+        "--as-of",
+        type=date.fromisoformat,
+        default=None,
+        help="Optional YYYY-MM-DD point-in-time cutoff",
+    )
     parser.add_argument(
         "--max-pages",
         type=int,
         default=DEFAULT_MAX_PAGES,
-        help=f"Maximum pages to fetch per paginated endpoint (default: {DEFAULT_MAX_PAGES}, 1 credit/page)",
+        help=f"Maximum pages per endpoint (default: {DEFAULT_MAX_PAGES}, 1 credit/page)",
     )
-    parser.add_argument("--base-url", default=os.environ.get("INVINITE_DATA_API_BASE_URL", DEFAULT_BASE_URL))
-    parser.add_argument("--offline", action="store_true", help="Run against the built-in local stub server")
+    parser.add_argument(
+        "--base-url",
+        default=os.environ.get("INVINITE_DATA_API_BASE_URL", DEFAULT_BASE_URL),
+    )
+    parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="Run against the built-in local stub server",
+    )
     args = parser.parse_args(argv)
 
     server: http.server.ThreadingHTTPServer | None = None
     try:
         if args.offline:
-            server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _OfflineStubHandler)
+            server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), OfflineStubHandler)
             port = server.server_address[1]
             threading.Thread(target=server.serve_forever, daemon=True).start()
             base_url = f"http://127.0.0.1:{port}"
@@ -329,7 +353,10 @@ def main(argv: list[str] | None = None) -> int:
             base_url = args.base_url.rstrip("/")
             api_key = os.environ.get("INVINITE_DATA_API_KEY", "").strip()
             if not api_key:
-                print("Set INVINITE_DATA_API_KEY or pass --offline for the local stub.", file=sys.stderr)
+                print(
+                    "Set INVINITE_DATA_API_KEY or pass --offline for the local stub.",
+                    file=sys.stderr,
+                )
                 return 2
 
         result = run_example(
