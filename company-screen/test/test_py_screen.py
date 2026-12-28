@@ -79,7 +79,9 @@ class TestPythonCompanyScreen(unittest.TestCase):
             invalid_pin_fixture = load_fixture("invalid-unrecognized-pin.json")
 
             # Compare actual emitted wire bodies and query params (not just Pydantic types).
-            sdk_defaults = {"include_delisted": False, "max_period_age_months": 18}
+            sdk_defaults: dict[str, object] = {"include_delisted": False, "max_period_age_months": 18}
+            if "consistency" in sdk.ScreenCompaniesRequest.model_fields:
+                sdk_defaults["consistency"] = "strict"
             self.assertEqual(len(captured), 12)
             (
                 page1,

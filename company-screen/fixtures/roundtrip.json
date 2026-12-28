@@ -1,0 +1,60 @@
+{
+  "description": "Shared metrics update round-trip vector (A + U = B by cik). Used by backend tests (task 2) and SDK/CLI/example merge tests (tasks 9, 13, 15).",
+  "update_key": ["cik"],
+  "columns": ["is_total_revenue", "is_diluted_eps"],
+  "basis": "ttm",
+  "include_delisted": false,
+  "header_full": [
+    "cik",
+    "ticker",
+    "name",
+    "exchange",
+    "sector",
+    "industry",
+    "currency",
+    "is_delisted",
+    "has_preliminary",
+    "period_end_ttm",
+    "value_flags",
+    "is_total_revenue",
+    "is_diluted_eps"
+  ],
+  "header_update": [
+    "change",
+    "cik",
+    "ticker",
+    "name",
+    "exchange",
+    "sector",
+    "industry",
+    "currency",
+    "is_delisted",
+    "has_preliminary",
+    "period_end_ttm",
+    "value_flags",
+    "is_total_revenue",
+    "is_diluted_eps"
+  ],
+  "full_a": [
+    ["0000000001", "AAA", "Alpha Corp", "NYSE", "Tech", "Software", "USD", "false", "false", "2025-12-31", "", "1000", "2.5"],
+    ["0000000002", "BBB", "Beta Corp", "NYSE", "Tech", "Hardware", "USD", "false", "false", "2025-12-31", "", "2000", "3.0"],
+    ["0000000003", "CCC", "Gamma Corp", "NYSE", "Energy", "Oil", "USD", "false", "false", "2025-12-31", "", "3000", "4.0"],
+    ["0000000004", "DDD", "Delta Corp", "NYSE", "Energy", "Gas", "USD", "false", "false", "2025-12-31", "", "4000", "5.0"],
+    ["0000000005", "EEE", "Epsilon Corp", "NYSE", "Health", "Bio", "USD", "false", "false", "2025-12-31", "", "5000", "6.0"],
+    ["0000000007", "GGG", "Eta Corp", "NYSE", "Utilities", "Power", "USD", "false", "false", "2025-12-31", "", "7000", "8.0"]
+  ],
+  "update_u": [
+    ["upsert", "0000000002", "BBB", "Beta Corp", "NYSE", "Tech", "Hardware", "USD", "false", "false", "2025-12-31", "", "2500", "3.5"],
+    ["remove", "0000000003", "", "", "", "", "", "", "", "", "", "", "", ""],
+    ["remove", "0000000004", "DDD", "", "", "", "", "", "", "", "", "", "", ""],
+    ["upsert", "0000000006", "FFF", "Zeta Corp", "NYSE", "Finance", "Banks", "USD", "false", "false", "2025-12-31", "{\"is_diluted_eps\":[\"class_a\"]}", "6000", "7.0"],
+    ["upsert", "0000000007", "GGG", "Eta Corp", "NYSE", "Utilities", "Power", "USD", "false", "false", "2025-12-31", "", "7700", "8.8"]
+  ],
+  "full_b": [
+    ["0000000001", "AAA", "Alpha Corp", "NYSE", "Tech", "Software", "USD", "false", "false", "2025-12-31", "", "1000", "2.5"],
+    ["0000000002", "BBB", "Beta Corp", "NYSE", "Tech", "Hardware", "USD", "false", "false", "2025-12-31", "", "2500", "3.5"],
+    ["0000000005", "EEE", "Epsilon Corp", "NYSE", "Health", "Bio", "USD", "false", "false", "2025-12-31", "", "5000", "6.0"],
+    ["0000000006", "FFF", "Zeta Corp", "NYSE", "Finance", "Banks", "USD", "false", "false", "2025-12-31", "{\"is_diluted_eps\":[\"class_a\"]}", "6000", "7.0"],
+    ["0000000007", "GGG", "Eta Corp", "NYSE", "Utilities", "Power", "USD", "false", "false", "2025-12-31", "", "7700", "8.8"]
+  ]
+}

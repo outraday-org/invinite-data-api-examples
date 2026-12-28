@@ -9,6 +9,8 @@
 
 # Local dependencies and captured research sessions
 node_modules/
+__pycache__/
+*.pyc
 **/.pi/agent/
 **/.pi/sessions/
 **/.pi/auth.json

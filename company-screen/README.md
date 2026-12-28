@@ -1,11 +1,32 @@
-# Company Screen & Matrix (grouped `where`, mixed periods, flat-AND comparison, and paging)
+# Company Screen, Matrix & Bulk Metrics Screener
 
-A self-contained, offline-by-default recipe for `POST /v1/screen` and `GET /v1/metrics/matrix`
-across plain HTTP, TypeScript (`@invinite-org/data-api-client`) and Python (`invinite-data-api`).
+A self-contained, offline-by-default recipe for:
+- **Local screening with incremental updates** (`own_screener.py` using `client.load_bulk("metrics", ...)`),
+- **Manual incremental updates without `load_bulk`** (`update_by_hand.py` using `BulkDataApi` + pandas),
+- **Server-side screening comparison** (`screen_on_server.py` using `POST /v1/screen`), and
+- **Grouped `where`, mixed periods, flat-AND comparison, and Matrix** (`http-screen.mjs`, `ts-screen.ts`, `py_screen.py`).
 
 Every runner starts a local `127.0.0.1` stub (`stub-server.mjs`) by default — no API key
 is required and there is no fallback to production. Offline runs print `"mode": "stub"`
 with synthetic records; opt-in live runs print `"mode": "live"`.
+
+## Build your own screener (bulk metrics vs `POST /v1/screen`)
+
+| Script | What it shows | When to use |
+| --- | --- | --- |
+| [`own_screener.py`](own_screener.py) | Loads the latest Screener metrics table in one `client.load_bulk("metrics", ...)` call, filters (net margin > 20%, YoY revenue growth > 10%, P/E < 25) and prints top 20, refreshes explicitly (`max_age=0` → `df.attrs["invd"]["kind"] == "update"`), and repeats for a historical `as_of` date on a distinct file path without P/E (valuation fields are latest-close only). Keeps 10-digit CIKs as strings and honors `max_credits` after polling. | Custom multi-column formulas, full-universe rankings/percentiles, >30 columns, or point-in-time backtests. |
+| [`update_by_hand.py`](update_by_hand.py) | Reads the saved `export_id`, requests `update_of`, polls until ready, enforces `max_credits` after polling, and applies the delta by `cik` in pandas in the 3 contract steps (including no-op and removal-only updates). Documents all 7 points of the update contract. | Implementing incremental updates in another language or database (DuckDB, Postgres, SQLite). |
+| [`screen_on_server.py`](screen_on_server.py) | Answers the exact same 3 conditions with `POST /v1/screen` and prints credits. | A few conditions + sort + top 20–200 rows (5 credits/page, no local file or merge). |
+
+### The 7 update contract points
+
+1. **What you send:** `update_of` = the `export_id` of the last export you applied (server reuses its columns, basis, companies, and `include_delisted`).
+2. **What you get:** only changed rows (`kind: "update"`, filename `invinite-metrics-changes-…`; can have zero data rows).
+3. **Whole rows:** every changed company arrives as a complete row with every column, not a cell diff.
+4. **How to apply:** leading `change` column — `upsert` replaces or appends by `cik`; `remove` deletes by `cik` (missing `cik` is a no-op). Order does not matter; each `cik` appears once.
+5. **How to go on:** save the new `export_id` as your next `update_of` (skipping days still works; re-applying is idempotent).
+6. **What it costs:** 1 credit per 1,000 values of `upsert` rows (min 5); 0 `upsert` rows = 0 credits; `remove` rows are free.
+7. **Its limits:** today's values only (not `as_of` or `from`/`to`), your own finished `metrics` export ≤ 60 days old (else 400 `update_base_unusable`). Price-based fields change daily — keep them in a separate small full export.
 
 ## Fixtures
 
@@ -23,6 +44,7 @@ with synthetic records; opt-in live runs print `"mode": "live"`.
 | [`fixtures/invalid-duplicate-effective.json`](fixtures/invalid-duplicate-effective.json) | Invalid mixed request projecting the same effective `(field, basis)` twice (`{ field: "is_total_revenue", basis: "ttm" }` plus bare `"is_total_revenue"` under `basis: "ttm"`; HTTP 400 `invalid_parameter`, 0 credits). |
 | [`fixtures/invalid-unrecognized-pin.json`](fixtures/invalid-unrecognized-pin.json) | Invalid mixed request using `"default"` as a wire pin basis (the TypeScript and Python SDKs reject it locally; over HTTP it answers 400 `invalid_parameter` with 0 credits). |
 | [`fixtures/refusals.expected.json`](fixtures/refusals.expected.json) | What each refused request says: `code`, `action`, `retryable` and the JSON Pointer of every issue, equal over HTTP, TypeScript and Python. |
+| [`fixtures/roundtrip.json`](fixtures/roundtrip.json) | Shared metrics update round-trip vector (`A + U = B` by `cik`) served by `stub-server.mjs` and verified by `test/test_bulk_screener.py`. |
 
 ## Mixed-period key rules
 
@@ -38,9 +60,10 @@ with synthetic records; opt-in live runs print `"mode": "live"`.
 
 ## SDK version pinning
 
-`package.json` (`^20.1.0`) and `requirements.txt` (`>=20.1.0,<21.0.0`) use the published Data SDK 20.1.0, the first
-release with typed problems (`action`, `retryable`, `errors[].path`) in both SDKs. `pnpm install` and
-`pip install -r requirements.txt` fetch them from npm and PyPI.
+`package.json` (`^20.1.0`) uses the published TypeScript Data SDK for the Screen/Matrix example, and
+`requirements.txt` (`invinite-data-api[bulk]>=21.0.0,<22.0.0`) installs the Python Data SDK v21 with
+the optional `[bulk]` DataFrame/Parquet extra (`pandas` + `pyarrow`) required by `load_bulk`.
+`pnpm install` and `pip install -r requirements.txt` fetch them from npm and PyPI.
 
 ## Reading a refusal
 
@@ -66,6 +89,9 @@ pnpm test
 
 ```bash
 cd company-screen
+.venv/bin/python own_screener.py
+.venv/bin/python update_by_hand.py
+.venv/bin/python screen_on_server.py
 .venv/bin/python py_screen.py
 .venv/bin/python -m unittest discover -s test -v
 ```
@@ -88,4 +114,7 @@ Never run live calls without explicit authorization. The runners read only the s
 INVINITE_DATA_API_KEY=... node http-screen.mjs --live
 INVINITE_DATA_API_KEY=... node ts-screen.ts --live
 INVINITE_DATA_API_KEY=... .venv/bin/python py_screen.py --live
+INVINITE_DATA_API_KEY=... .venv/bin/python own_screener.py --live
+INVINITE_DATA_API_KEY=... .venv/bin/python update_by_hand.py --live
+INVINITE_DATA_API_KEY=... .venv/bin/python screen_on_server.py --live
 ```

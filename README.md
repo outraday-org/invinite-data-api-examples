@@ -9,7 +9,7 @@ to each project as its first workflow is verified.
 | Project | First workflow |
 | --- | --- |
 | [Financial Research Agent](financial-agent/README.md) | Ask free-form filing questions and follow-ups in a Pi terminal using read-only Data MCP; get answers with links to retrieved evidence. |
-| [Company Screen](company-screen/README.md) | Run grouped `where` boolean filters, flat-AND comparison, invalid-request checks and two-page cursor paging over HTTP, TypeScript and Python against an offline local stub by default. |
+| [Company Screen](company-screen/README.md) | Build a local screener with `load_bulk("metrics", ...)` + incremental updates (`own_screener.py`), manual `update_of` merges (`update_by_hand.py`), server-side screening (`screen_on_server.py`), and grouped/mixed-period `POST /v1/screen` + Matrix checks against an offline local stub by default. |
 | [Financial Statements](financial-statements/PLAN.md) | Open a statement in the browser or look up one value, period and filing source in the terminal. |
 | [Financial Charts](financial-charts/PLAN.md) | Compare revenue and margin in the browser or scan both series in the terminal. |
 | [Alert Manager and Filing Radar](alert-manager/PLAN.md) | Manage alert rules and webhook deliveries in the browser. Watch new filings in the terminal, then add news and account alert events to the same connection. |
