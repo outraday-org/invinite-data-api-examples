@@ -27,7 +27,7 @@ Set `INVINITE_DATA_API_KEY` and **one model provider key** in `.env`, or export 
 
 | Variable | Required access |
 | --- | --- |
-| `INVINITE_DATA_API_KEY` | Always required: `list_filings`, `search_filings` and `read_filing` on `https://api.data.invinite.com/mcp/readonly` |
+| `INVINITE_DATA_API_KEY` | Always required: `list_filings`, `search_filings` and `read_filing` on `https://api.data.invinite.com/mcp` |
 | `ANTHROPIC_API_KEY` | Required only for `anthropic/...`; API access to the selected Claude model |
 | `OPENAI_API_KEY` | Required only for `openai/...`; API access to the selected GPT model |
 | `GEMINI_API_KEY` | Required only for `google/...`; Google Gemini API access to the selected model |

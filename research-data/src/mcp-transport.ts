@@ -11,8 +11,9 @@ import contract from "./filings/filing-tool-contract.json" with { type: "json" }
 import { Failure, filingArgs, filingPayload, httpFailure, safeFailure } from "./filings/filing-contract.ts";
 
 const origin = "https://api.data.invinite.com";
-/** The read-only surface: the server itself refuses changes there, whatever a client asks for. */
-export const mcpUrl = `${origin}/mcp/readonly`;
+export const mcpUrl = `${origin}/mcp`;
+/** The read-only roster: with this header the server itself refuses changes, whatever a client asks for. */
+const readOnlyHeader = { "x-invinite-readonly": "true" };
 const timeout = 20_000;
 const maxBytes = 512 * 1024;
 
@@ -154,7 +155,7 @@ export function connectFilingData(apiKey: string, signal: AbortSignal, fetcher =
   return connectMcp(apiKey, signal, filingPolicy, fetcher);
 }
 export async function connectMcp<Name extends string>(apiKey: string, runSignal: AbortSignal, policy: TransportPolicy<Name>, fetcher = globalThis.fetch): Promise<{ call(name: Name, args: unknown, parent: AbortSignal): Promise<unknown>; close(): Promise<void> }> {
-  const headers = { Authorization: `Bearer ${apiKey}` };
+  const headers = { Authorization: `Bearer ${apiKey}`, ...readOnlyHeader };
   const client = new Client({ name: "pi-research-terminal", version: "0.1.0" }, { jsonSchemaValidator: pinnedOutputValidator(policy.outputSchemas) });
   const requestContext = new AsyncLocalStorage<{ signal: AbortSignal; oversized: AbortController }>();
   const transport = new StreamableHTTPClientTransport(new URL(mcpUrl), {

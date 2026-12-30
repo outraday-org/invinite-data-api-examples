@@ -13,7 +13,8 @@ function server({ pages = [{ tools: contract }] as { tools: typeof contract; nex
   const started = Promise.withResolvers<AbortSignal>();
   let page = 0;
   const fetcher: typeof fetch = async (input, init) => {
-    assert.equal(String(input), "https://api.data.invinite.com/mcp/readonly");
+    assert.equal(String(input), "https://api.data.invinite.com/mcp");
+    assert.equal(new Headers(init?.headers).get("x-invinite-readonly"), "true");
     assert.equal(init?.redirect, "error");
     assert.equal(new Headers(init.headers).get("authorization"), "Bearer offline-data");
     if (init.method === "GET") return new Response(null, { status: 405 });

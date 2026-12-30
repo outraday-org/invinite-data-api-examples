@@ -154,7 +154,7 @@ export const syntheticCandidateCatalog = () => [
 export function syntheticResearchTransport(options: { reply?: () => unknown; catalog?: () => unknown[] } = {}) {
   let requests = 0; let toolStatus = 200;
   const fetcher: typeof fetch = async (input, init) => {
-    assert.equal(String(input), 'https://api.data.invinite.com/mcp/readonly'); assert.equal(init?.redirect, 'error');
+    assert.equal(String(input), 'https://api.data.invinite.com/mcp'); assert.equal(new Headers(init?.headers).get('x-invinite-readonly'), 'true'); assert.equal(init?.redirect, 'error');
     assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer synthetic-key'); requests += 1;
     if (init?.method === 'GET') return new Response(null, { status: 405 });
     const request = JSON.parse(String(init?.body));

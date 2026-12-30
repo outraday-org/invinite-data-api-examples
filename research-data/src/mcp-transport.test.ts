@@ -8,7 +8,8 @@ import { answer, protocols } from "../test/consumer-fixtures.ts";
 function server({ tools = contract as unknown[], protocol = "2025-11-25", reply = answer("page_last") as unknown } = {}) {
   const requests: { method: string; params: { name?: string; arguments?: unknown } }[] = [];
   const fetcher: typeof fetch = async (input, init) => {
-    assert.equal(String(input), "https://api.data.invinite.com/mcp/readonly");
+    assert.equal(String(input), "https://api.data.invinite.com/mcp");
+    assert.equal(new Headers(init?.headers).get("x-invinite-readonly"), "true");
     assert.equal(init?.redirect, "error");
     if (init.method === "GET") return new Response(null, { status: 405 });
     const { id, method, params } = JSON.parse(String(init.body));
