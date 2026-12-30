@@ -114,13 +114,11 @@
   },
   "outputSchema": {
     "type": "object",
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "oneOf": [
       {
         "type": "object",
         "properties": {
           "ok": {
-            "type": "boolean",
             "const": true
           },
           "state": {
@@ -141,15 +139,11 @@
               {
                 "type": "array",
                 "items": {
-                  "type": "object",
-                  "properties": {},
-                  "additionalProperties": {}
+                  "type": "object"
                 }
               },
               {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": {}
+                "type": "object"
               }
             ]
           },
@@ -167,45 +161,31 @@
             ]
           },
           "meta": {
-            "type": "object",
-            "properties": {},
-            "additionalProperties": {}
+            "type": "object"
           },
           "truncation": {
-            "type": "object",
-            "properties": {},
-            "additionalProperties": {}
+            "type": "object"
           },
           "errors": {
-            "type": "object",
-            "properties": {},
-            "additionalProperties": {}
+            "type": "object"
           },
           "retry": {
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {},
-              "additionalProperties": {}
+              "type": "object"
             }
           },
           "continuations": {
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {},
-              "additionalProperties": {}
+              "type": "object"
             }
           },
           "pieces": {
-            "type": "object",
-            "properties": {},
-            "additionalProperties": {}
+            "type": "object"
           },
           "left_out": {
-            "type": "object",
-            "properties": {},
-            "additionalProperties": {}
+            "type": "object"
           },
           "next": {
             "type": "string"
@@ -224,7 +204,6 @@
         "type": "object",
         "properties": {
           "ok": {
-            "type": "boolean",
             "const": false
           },
           "error": {
@@ -249,13 +228,6 @@
               },
               "remedy": {
                 "type": "string"
-              },
-              "origin": {
-                "type": "string",
-                "enum": [
-                  "api",
-                  "tool"
-                ]
               }
             },
             "required": [
@@ -263,8 +235,7 @@
               "action",
               "retryable",
               "remedy"
-            ],
-            "additionalProperties": {}
+            ]
           }
         },
         "required": [

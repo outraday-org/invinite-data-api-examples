@@ -75,7 +75,7 @@ Real research/recording still requires the existing trusted isolation/release ga
 
 `scripts/generate-financial-contract.ts` writes two files from the published Data API contract, without a request; a second run writes the same bytes and `--check` only compares:
 
-- `src/data/financial-tool-contract.json` (SHA-256 `468fda17d112cb875e14604d27a53abf11ee382ef3816c7db8bdf44911432d4a`): the `get_financials` tool of MCP server 3.0.0, from `data-mcp-tools.snapshot.json` (SHA-256 `8fa0c0a8462258c3dde947ab2560f84d702f635cdec2bb7b52849a4cf1e89995`).
+- `src/data/financial-tool-contract.json` (SHA-256 `5f11cf32c60a16edf14a70e820f6cb43f8d955552237ba82f05606a5b1848a57`): the `get_financials` tool of MCP server 3.9.0, from `data-mcp-tools.snapshot.json` (SHA-256 `b9a071ee22ac307d72881f1e64f1166ef037f0ad5624f149237a68f76ad85118`).
 - `src/data/financial-row-schema.json` (SHA-256 `96e8b1e0e83c4358468b48a14be6fc38fd398000ea93077168fd03490443bb8d`): one detailed period with its defaults written out and the short formula in place of the proof, from `StandardizedDetailedPeriod` of `openapi.json` (`info.version: 2026-12-21`, SHA-256 `a4bfd2bec12a5d7b626e75a425c669d65818aa4b49aea627e35210bac8dd341d`).
 
 ```sh

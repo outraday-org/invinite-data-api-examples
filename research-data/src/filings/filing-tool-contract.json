@@ -23,6 +23,13 @@
         "blocks": {
           "type": "string"
         },
+        "view": {
+          "type": "string",
+          "enum": [
+            "text",
+            "headings"
+          ]
+        },
         "facts": {
           "type": "string",
           "enum": [
@@ -32,6 +39,28 @@
         },
         "tag": {
           "type": "string"
+        },
+        "axis": {
+          "type": "string"
+        },
+        "member": {
+          "type": "string"
+        },
+        "period_end_gte": {
+          "type": "string"
+        },
+        "period_end_lte": {
+          "type": "string"
+        },
+        "dimensions": {
+          "type": "string",
+          "enum": [
+            "none",
+            "any"
+          ]
+        },
+        "is_custom": {
+          "type": "boolean"
         },
         "figure": {
           "type": "string"
@@ -62,13 +91,11 @@
     },
     "outputSchema": {
       "type": "object",
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "oneOf": [
         {
           "type": "object",
           "properties": {
             "ok": {
-              "type": "boolean",
               "const": true
             },
             "state": {
@@ -89,15 +116,11 @@
                 {
                   "type": "array",
                   "items": {
-                    "type": "object",
-                    "properties": {},
-                    "additionalProperties": {}
+                    "type": "object"
                   }
                 },
                 {
-                  "type": "object",
-                  "properties": {},
-                  "additionalProperties": {}
+                  "type": "object"
                 }
               ]
             },
@@ -115,52 +138,36 @@
               ]
             },
             "meta": {
-              "type": "object",
-              "properties": {},
-              "additionalProperties": {}
+              "type": "object"
             },
             "truncation": {
-              "type": "object",
-              "properties": {},
-              "additionalProperties": {}
+              "type": "object"
             },
             "errors": {
-              "type": "object",
-              "properties": {},
-              "additionalProperties": {}
+              "type": "object"
             },
             "retry": {
               "type": "array",
               "items": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": {}
+                "type": "object"
               }
             },
             "continuations": {
               "type": "array",
               "items": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": {}
+                "type": "object"
               }
             },
             "pieces": {
-              "type": "object",
-              "properties": {},
-              "additionalProperties": {}
+              "type": "object"
             },
             "left_out": {
-              "type": "object",
-              "properties": {},
-              "additionalProperties": {}
+              "type": "object"
             },
             "links": {
               "type": "array",
               "items": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": {}
+                "type": "object"
               }
             },
             "next": {
@@ -180,7 +187,6 @@
           "type": "object",
           "properties": {
             "ok": {
-              "type": "boolean",
               "const": false
             },
             "error": {
@@ -205,13 +211,6 @@
                 },
                 "remedy": {
                   "type": "string"
-                },
-                "origin": {
-                  "type": "string",
-                  "enum": [
-                    "api",
-                    "tool"
-                  ]
                 }
               },
               "required": [
@@ -219,8 +218,7 @@
                 "action",
                 "retryable",
                 "remedy"
-              ],
-              "additionalProperties": {}
+              ]
             }
           },
           "required": [
@@ -299,13 +297,11 @@
     },
     "outputSchema": {
       "type": "object",
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "oneOf": [
         {
           "type": "object",
           "properties": {
             "ok": {
-              "type": "boolean",
               "const": true
             },
             "state": {
@@ -324,9 +320,7 @@
             "data": {
               "type": "array",
               "items": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": {}
+                "type": "object"
               }
             },
             "has_more": {
@@ -343,40 +337,28 @@
               ]
             },
             "meta": {
-              "type": "object",
-              "properties": {},
-              "additionalProperties": {}
+              "type": "object"
             },
             "truncation": {
-              "type": "object",
-              "properties": {},
-              "additionalProperties": {}
+              "type": "object"
             },
             "errors": {
-              "type": "object",
-              "properties": {},
-              "additionalProperties": {}
+              "type": "object"
             },
             "retry": {
               "type": "array",
               "items": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": {}
+                "type": "object"
               }
             },
             "continuations": {
               "type": "array",
               "items": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": {}
+                "type": "object"
               }
             },
             "pieces": {
-              "type": "object",
-              "properties": {},
-              "additionalProperties": {}
+              "type": "object"
             },
             "next": {
               "type": "string"
@@ -395,7 +377,6 @@
           "type": "object",
           "properties": {
             "ok": {
-              "type": "boolean",
               "const": false
             },
             "error": {
@@ -420,13 +401,6 @@
                 },
                 "remedy": {
                   "type": "string"
-                },
-                "origin": {
-                  "type": "string",
-                  "enum": [
-                    "api",
-                    "tool"
-                  ]
                 }
               },
               "required": [
@@ -434,8 +408,7 @@
                 "action",
                 "retryable",
                 "remedy"
-              ],
-              "additionalProperties": {}
+              ]
             }
           },
           "required": [
@@ -496,13 +469,11 @@
     },
     "outputSchema": {
       "type": "object",
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "oneOf": [
         {
           "type": "object",
           "properties": {
             "ok": {
-              "type": "boolean",
               "const": true
             },
             "state": {
@@ -521,9 +492,7 @@
             "data": {
               "type": "array",
               "items": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": {}
+                "type": "object"
               }
             },
             "has_more": {
@@ -540,40 +509,28 @@
               ]
             },
             "meta": {
-              "type": "object",
-              "properties": {},
-              "additionalProperties": {}
+              "type": "object"
             },
             "truncation": {
-              "type": "object",
-              "properties": {},
-              "additionalProperties": {}
+              "type": "object"
             },
             "errors": {
-              "type": "object",
-              "properties": {},
-              "additionalProperties": {}
+              "type": "object"
             },
             "retry": {
               "type": "array",
               "items": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": {}
+                "type": "object"
               }
             },
             "continuations": {
               "type": "array",
               "items": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": {}
+                "type": "object"
               }
             },
             "pieces": {
-              "type": "object",
-              "properties": {},
-              "additionalProperties": {}
+              "type": "object"
             },
             "next": {
               "type": "string"
@@ -592,7 +549,6 @@
           "type": "object",
           "properties": {
             "ok": {
-              "type": "boolean",
               "const": false
             },
             "error": {
@@ -617,13 +573,6 @@
                 },
                 "remedy": {
                   "type": "string"
-                },
-                "origin": {
-                  "type": "string",
-                  "enum": [
-                    "api",
-                    "tool"
-                  ]
                 }
               },
               "required": [
@@ -631,8 +580,7 @@
                 "action",
                 "retryable",
                 "remedy"
-              ],
-              "additionalProperties": {}
+              ]
             }
           },
           "required": [
