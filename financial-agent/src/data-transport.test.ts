@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { connectFilingData, verifyCatalog } from "@invinite-examples/research-data/transport";
-import contract from "@invinite-examples/research-data/filing-tool-contract" with { type: "json" };
-import { Failure, type FilingName } from "@invinite-examples/research-data/filing-contract";
+import { connectTextFilingData as connectFilingData, Failure, verifyTextCatalog as verifyCatalog, type FilingName } from "@invinite-examples/research-data/text-filing-contract";
+import contract from "@invinite-examples/research-data/text-filing-tool-contract" with { type: "json" };
 import { answer } from "@invinite-examples/research-data/test-support/consumer-fixtures";
 import { readArgs, readResult, searchArgs, searchResult } from "./test-fixtures.ts";
 
@@ -40,14 +39,14 @@ function server({ pages = [{ tools: contract }] as { tools: typeof contract; nex
 }
 const signal = () => new AbortController().signal;
 
-test("catalog verifies both schemas, rejects duplicates, and ignores unrelated tools", () => {
+test("catalog verifies the arguments, rejects duplicates and drift, and ignores unrelated tools", () => {
   assert.doesNotThrow(() => verifyCatalog([...contract, { name: "unrelated" }]));
   assert.throws(() => verifyCatalog(contract.slice(1)), { code: "schema" });
   assert.throws(() => verifyCatalog([...contract, contract[0]]), { code: "schema" });
-  assert.throws(() => verifyCatalog([{ ...contract[0], execution: { taskSupport: "required" } }, contract[1]]), { code: "schema" });
-  const drift = structuredClone(contract);
-  drift[0].inputSchema.properties.blocks!.type = "array";
-  assert.throws(() => verifyCatalog(drift), { code: "schema" });
+  assert.throws(() => verifyCatalog([{ ...contract[0], execution: { taskSupport: "required" } }, ...contract.slice(1)]), { code: "schema" });
+  const drift = structuredClone(contract) as unknown as { inputSchema: { properties: Record<string, { type: string }> } }[];
+  drift[0].inputSchema.properties.q.type = "array";
+  assert.throws(() => verifyCatalog(drift as never), { code: "schema" });
 });
 
 test("real Streamable HTTP client discovers both pages and only dispatches valid approved tools", async () => {
@@ -55,19 +54,19 @@ test("real Streamable HTTP client discovers both pages and only dispatches valid
   const data = await connectFilingData("offline-data", signal(), fetcher);
   try {
     await assert.rejects(data.call("write_trade" as never, {}, signal()), { code: "refused" });
-    for (const invalid of [{ q: " " }, { q: "ab", limit: 50 }, { q: "ab", cursor: "any" }, { q: "x".repeat(257) },
-      { q: "sales", extra: "secret" }, { q: "sales", max_chars: 12000 }, { q: "sales", filed_from: "2026-02-31" }]) {
+    for (const invalid of [{ q: " " }, { q: "ab", limit: 50 }, { q: "x".repeat(257) }, { q: "sales", extra: "secret" },
+      { q: "sales", symbol: "X" }, { q: "sales", from: "2026-02-31" }]) {
       await assert.rejects(data.call("search_filings", invalid, signal()), { code: "arguments" });
     }
-    await assert.rejects(data.call("read_filing", { version_id: "guess" }, signal()), { code: "arguments" });
-    await assert.rejects(data.call("read_filing", { ...readArgs, blocks: "b00001-b99999" }, signal()), { code: "arguments" });
-    await assert.rejects(data.call("read_filing", { ...readArgs, blocks: "b00321,b00321" }, signal()), { code: "arguments" });
+    for (const invalid of [{ version_id: "guess" }, { accession: "guess" }, { accession: readArgs.accession, pages: "1" }]) {
+      await assert.rejects(data.call("read_filing", invalid, signal()), { code: "arguments" });
+    }
     assert.equal(requests.filter(request => request.method === "tools/call").length, 0);
     assert.deepEqual(await data.call("search_filings", searchArgs, signal()), searchResult());
     assert.deepEqual(await data.call("read_filing", readArgs, signal()), readResult());
     assert.deepEqual(requests.map(request => request.method), ["initialize", "notifications/initialized", "tools/list", "tools/list", "tools/call", "tools/call"]);
     assert.deepEqual(requests.slice(-2).map(request => request.params), [
-      { name: "search_filings", arguments: searchArgs }, { name: "read_filing", arguments: { ...readArgs, response_format: "detailed" } },
+      { name: "search_filings", arguments: searchArgs }, { name: "read_filing", arguments: readArgs },
     ]);
   } finally { await data.close(); }
 });
@@ -75,10 +74,10 @@ test("real Streamable HTTP client discovers both pages and only dispatches valid
 test("filing-only transport explicitly refuses financials, screen, call_api and IPO tools from candidate catalog", async () => {
   const candidateCatalog = [
     ...contract,
-    { name: "get_financials", inputSchema: { type: "object" }, outputSchema: contract[0].outputSchema, annotations: contract[0].annotations },
-    { name: "screen_companies", inputSchema: { type: "object" }, outputSchema: contract[0].outputSchema, annotations: contract[0].annotations },
-    { name: "call_api", inputSchema: { type: "object" }, outputSchema: contract[0].outputSchema, annotations: contract[0].annotations },
-    { name: "get_ipo_financials", inputSchema: { type: "object" }, outputSchema: contract[0].outputSchema, annotations: contract[0].annotations },
+    { name: "get_financials", inputSchema: { type: "object" }, annotations: contract[0].annotations },
+    { name: "screen_companies", inputSchema: { type: "object" }, annotations: contract[0].annotations },
+    { name: "call_api", inputSchema: { type: "object" }, annotations: contract[0].annotations },
+    { name: "get_ipo_financials", inputSchema: { type: "object" }, annotations: contract[0].annotations },
   ] as unknown as typeof contract;
   const { requests, fetcher } = server({ pages: [{ tools: candidateCatalog }] });
   const data = await connectFilingData("offline-data", signal(), fetcher);
@@ -112,7 +111,7 @@ test("safe failures distinguish HTTP status, tool refusal, malformed result and 
   }
   for (const [options, code] of [
     [{ result: { isError: true, content: [{ type: "text", text: "private error" }] } }, "refused"],
-    [{ result: { content: [], structuredContent: { ...searchResult().structuredContent, data: "bad" } } }, "malformed"],
+    [{ result: { content: [{ type: "text", text: "rows" }], structuredContent: { ok: true } } }, "malformed"],
     [{ raw: () => new Response("x".repeat(513 * 1024), { headers: { "content-type": "application/json" } }) }, "size"],
   ] as const) {
     const data = await connectFilingData("offline-data", signal(), server(options).fetcher);
@@ -142,12 +141,10 @@ test("a coded tool refusal never triggers another billable call and never repeat
 
 test("structured issues become a fix a person can follow", async () => {
   for (const [name, args, issues, message] of [
-    ["search_filings", searchArgs, [{ path: "/mode", reason: "enum", suggestion: "literal" }], "Invalid filing tool arguments. Set mode to literal."],
-    ["search_filings", searchArgs, [{ path: "/filed_from", reason: "format" }, { path: "/simbol", reason: "unknown_key", suggestion: "symbol" }], "Invalid filing tool arguments. Correct filed_from. Use the argument symbol."],
-    ["read_filing", readArgs, [{ path: "/blocks", reason: "format" }], "Invalid filing tool arguments. Correct blocks."],
+    ["search_filings", searchArgs, [{ path: "/from", reason: "format" }, { path: "/simbol", reason: "unknown_key" }], "Invalid filing tool arguments. Correct from. Remove the unknown argument."],
+    ["read_filing", readArgs, [{ path: "/section", reason: "enum" }], "Invalid filing tool arguments. Correct section."],
   ] as [FilingName, object, object[], string][]) {
-    const operation = name === "read_filing" ? "getDocumentVersion" : "searchFilings";
-    const data = await connectFilingData("offline-data", signal(), server({ result: refusedCall("tool_validation", operation, issues) }).fetcher);
+    const data = await connectFilingData("offline-data", signal(), server({ result: refusedCall("tool_validation", "getDocumentVersion", issues) }).fetcher);
     try { await assert.rejects(data.call(name, args, signal()), { code: "arguments", message }); }
     finally { await data.close(); }
   }

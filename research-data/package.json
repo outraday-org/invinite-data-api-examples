@@ -11,6 +11,9 @@
     "./filing-contract": "./src/filings/filing-contract.ts",
     "./filing-research": "./src/filings/filing-research.ts",
     "./filing-tool-contract": "./src/filings/filing-tool-contract.json",
+    "./text-filing-contract": "./src/text-filings/contract.ts",
+    "./text-filing-research": "./src/text-filings/research.ts",
+    "./text-filing-tool-contract": "./src/text-filings/tool-contract.json",
     "./contract-source": "./scripts/contract-source.ts",
     "./test-support/consumer-fixtures": "./test/consumer-fixtures.ts"
   },

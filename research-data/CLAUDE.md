@@ -35,3 +35,11 @@ The source directory dependency/link is development-only. Native TypeScript must
 resolve OUTSIDE node_modules under Node24 (a pnpm file-copy install refuses stripping).
 Package locks establish local dependency
 resolution, not immutable production delivery or provider entitlement.
+
+## Text answers (Data MCP 4.x)
+
+`src/text-filings/` is the 4.x reading for the financial-agent; it reuses `connectMcp` (no second wire) and
+`toolEnvelope` for refusals. Leave `src/filings/` and `src/mcp-transport.ts` as they are while the portfolio agent and
+invinite-marketing's vendored pins use them. A text answer is read by its stated lines (heading with the accession,
+"(no rows)", "Partial search" / "Coverage: partial", "Not held yet", "Read on without a gap", the SEC index link); a
+server that changes these words needs this reader changed, and its tests say which.

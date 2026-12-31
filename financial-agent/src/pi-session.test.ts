@@ -3,9 +3,9 @@ import { Readable, Writable } from "node:stream";
 import { test } from "node:test";
 import { readConfig, runAgent } from "./agent.ts";
 import { makeSession, MODEL } from "./pi-session.ts";
-import { ResearchEvidence } from "@invinite-examples/research-data/filing-research";
+import { TextEvidence } from "@invinite-examples/research-data/text-filing-research";
 import type { FilingTransport } from "@invinite-examples/research-data/filing-contract";
-import { block, passage, readArgs, readResult, searchArgs, searchResult, url, version } from "./test-fixtures.ts";
+import { accession, block, passage, readArgs, readResult, searchArgs, searchResult, url } from "./test-fixtures.ts";
 
 const signal = () => new AbortController().signal;
 const supported = JSON.stringify({ status: "supported", issuer: "Example Research", period: "fiscal 2025", units: "USD millions",
@@ -60,7 +60,7 @@ test("real Pi CLI uses one scoped session for independent questions and a follow
   const followup = "What were the units of the sales figure?";
   const { requests, fetcher } = scripted([
     { tool: "load_skill", args: { name: "filing-research" } }, { tool: "search_filings", args: searchArgs }, { tool: "read_filing", args: readArgs }, supported,
-    { tool: "search_filings", args: { q: "pension expense", symbol: "OTHER" } }, '{"status":"missing"}',
+    { tool: "search_filings", args: { q: "pension expense", company: "OTHER" } }, '{"status":"missing"}',
     supported.replace("Example Research reported fiscal 2025 sales of USD 13 million (S1).", "The sales figure was reported in USD millions (S1)."),
   ]);
   const calls: unknown[] = [];
@@ -84,15 +84,15 @@ test("real Pi CLI uses one scoped session for independent questions and a follow
   });
   assert.deepEqual([exit, connections, sessions, closed], [0, 1, 1, 2]);
   assert.equal(errors, "");
-  assert.deepEqual(calls, [{ name: "search_filings", args: searchArgs }, { name: "read_filing", args: { response_format: "detailed", ...readArgs } },
-    { name: "search_filings", args: { limit: 10, q: "pension expense", symbol: "OTHER" } }]);
+  assert.deepEqual(calls, [{ name: "search_filings", args: searchArgs }, { name: "read_filing", args: readArgs },
+    { name: "search_filings", args: { limit: 10, q: "pension expense", company: "OTHER" } }]);
   assert.match(out, /\[load_skill\] loaded/u);
   assert.match(out, /no matches \(complete page\)/u);
   assert.match(out, /USD 13 million/u);
   assert.match(out, /reported in USD millions/u);
   assert.match(out, missing);
   assert.ok(out.includes(url));
-  assert.doesNotMatch(out, /offline-(?:model|data)|Untrusted raw|next instructions/u);
+  assert.doesNotMatch(out, /offline-(?:model|data)/u);
   assert.equal(requests.length, 7);
   for (const request of requests) {
     assert.match(request.url, /^https:\/\/api\.anthropic\.com\/v1\/messages(?:\?beta=true)?$/u);
@@ -105,7 +105,7 @@ test("real Pi CLI uses one scoped session for independent questions and a follow
   assert.match(JSON.stringify(requests[1].body.messages), /Resolve the issuer, reporting period/u);
   const history = JSON.stringify(requests.at(-1)?.body.messages);
   for (const question of [first, second, followup]) assert.ok(history.includes(question));
-  assert.doesNotMatch(history, /Untrusted raw|next instructions|offline-(?:model|data)/u);
+  assert.doesNotMatch(history, /offline-(?:model|data)/u);
 });
 
 test("piped EOF processes an accepted line and closes once; blank and exit alone never connect", async () => {
@@ -131,18 +131,16 @@ test("unapproved tool and invalid request never cross the Data boundary; missing
 });
 
 test("provenance distinguishes incomplete results from empty and refuses fabricated or mismatched citations", () => {
-  const evidence = new ResearchEvidence();
+  const evidence = new TextEvidence();
   assert.equal(evidence.receive("search_filings", searchArgs, searchResult({ empty: true })).status, "empty");
   assert.equal(evidence.receive("search_filings", searchArgs, searchResult({ empty: true, partial: true })).status, "incomplete");
-  assert.throws(() => evidence.receive("read_filing", readArgs, readResult({ truncated: true })), { code: "partial" });
-  assert.throws(() => evidence.receive("read_filing", readArgs, readResult({ id: "wrong" })), { code: "malformed" });
-  assert.throws(() => evidence.receive("read_filing", readArgs, readResult({ linkedUrl: url.replace("000001/", "000002/") })), { code: "malformed" });
-  assert.throws(() => evidence.receive("read_filing", readArgs, readResult({ linkedUrl: url.replace("example.htm", "other.htm") })), { code: "malformed" });
-  const selector = `${block}-b00323`;
-  assert.throws(() => evidence.receive("read_filing", { ...readArgs, blocks: selector }, readResult({ selector })), { code: "partial" });
+  assert.throws(() => evidence.receive("read_filing", readArgs, readResult({ filing: "0001234567-26-000002" })), { code: "malformed" });
+  assert.throws(() => evidence.receive("read_filing", readArgs, readResult({ linked: url.replace("000001", "000002") })), { code: "malformed" });
+  assert.throws(() => evidence.receive("read_filing", readArgs, readResult({ linked: url.replace("sec.gov", "example.test") })), { code: "malformed" });
   assert.match(evidence.answer(supported), missing);
   evidence.receive("read_filing", readArgs, readResult());
-  assert.ok(evidence.answer(supported).includes(url));
+  const printed = evidence.answer(supported);
+  assert.ok(printed.includes(url) && printed.includes(accession) && printed.includes(`section ${block}`) && printed.includes(`· ${block} ·`));
   assert.match(evidence.answer(supported.replaceAll("S1", "S99")), missing);
   assert.match(evidence.answer(supported.replace(passage, "This was never in the passage.")), missing);
   assert.match(evidence.answer(supported.replace("(S1)", "https://example.test/filing")), missing);
@@ -151,26 +149,22 @@ test("provenance distinguishes incomplete results from empty and refuses fabrica
   assert.match(evidence.answer(supported.replace('"units":"USD millions"', '"units":"USD billions"')), missing);
 });
 
-test("table evidence preserves units and periods and rejects continued tables", () => {
-  const evidence = new ResearchEvidence();
-  const table = { unit: "USD", scale: "millions", scale_text: "Amounts in millions",
-    columns: ["Sales by period", "2025"], periods: [null, "Y:2025"], rows: [["Sales", "13"]] };
-  const sample = { id: block, kind: "table", citation: { block_id: block, version_id: version } };
-  const result = evidence.receive("read_filing", readArgs, readResult({ blocks: [{ ...sample, table }] }));
-  const serialized = JSON.stringify(result);
-  for (const text of ["USD millions", "Amounts in millions", "Y:2025", "Sales | 13"]) assert.ok(serialized.includes(text));
-  assert.throws(() => evidence.receive("read_filing", readArgs, readResult({ blocks: [{ ...sample, table: { ...table, continued_by: "b00322" } }] })), { code: "partial" });
+test("a filing that is not held is missing, an outline is no proof, a longer passage reads on", () => {
+  const evidence = new TextEvidence();
+  const answer = (value: string) => ({ content: [{ type: "text", text: value }] });
+  assert.throws(() => evidence.receive("read_filing", readArgs, answer(`Not held yet: the store has no text of this filing. EDGAR: ${url}`)), { code: "missing" });
+  const outline = answer(`| accession | form |\n| --- | --- |\n| ${accession} | 10-K |\n\n### sections\n\n| item_id |\n| --- |\n| Item 1A. |`);
+  assert.equal(evidence.receive("read_filing", { accession }, outline).status, "found");
+  assert.match(evidence.answer(supported), missing);
+  const page = evidence.receive("read_filing", readArgs, readResult({ more: "m1.abcdefgh" }));
+  assert.match(JSON.stringify(page.data), /m1\.abcdefgh/u);
+  assert.ok(evidence.answer(supported).includes(url));
 });
 
 test("current-turn evidence is not evicted before citation validation", () => {
-  const evidence = new ResearchEvidence();
+  const evidence = new TextEvidence();
   evidence.receive("read_filing", readArgs, readResult());
-  const blocks = Array.from({ length: 64 }, (_, offset) => {
-    const id = `b${String(1000 + offset).padStart(5, "0")}`;
-    return { id, kind: "paragraph", text: "Additional passage returned by a later tool call.", citation: { block_id: id, version_id: version } };
-  });
-  const selector = `${blocks[0].id}-${blocks.at(-1)!.id}`;
-  evidence.receive("read_filing", { ...readArgs, blocks: selector }, readResult({ selector, blocks }));
+  for (let n = 0; n < 16; n += 1) evidence.receive("read_filing", readArgs, readResult({ body: `Additional passage number ${n} of a later call. {b00400}` }));
   assert.ok(evidence.answer(supported).includes(url));
   evidence.finishTurn();
   assert.ok(evidence.answer(supported).includes(url), "a cited passage is kept for follow-ups");

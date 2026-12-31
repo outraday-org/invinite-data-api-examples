@@ -7,7 +7,7 @@ import test from "node:test";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { nativePiArgs } from "./native-agent.ts";
 import { installFilingTools } from "./native-filing-extension.ts";
-import { Failure, filingPayload } from "@invinite-examples/research-data/filing-contract";
+import { Failure, textFilingPayload } from "@invinite-examples/research-data/text-filing-contract";
 import { answer } from "@invinite-examples/research-data/test-support/consumer-fixtures";
 import { accession, readArgs, readResult, searchArgs, searchResult, url } from "./test-fixtures.ts";
 
@@ -54,19 +54,10 @@ test("native extension exposes only local research and bounded filing operations
     return {
       async call(name, args) {
         // The transport checks every answer before it hands it over.
-        if (refused) return filingPayload(name, refused);
+        if (refused) return textFilingPayload(name, refused);
         if (name === "search_filings") return searchResult();
-        if (name === "list_filings") return { structuredContent: {
-          ok: true, state: "complete", operations: ["listFilings"], next: "untrusted listing hint",
-          data: [{ accession, form: "NT 10-Q", filing_date: "2026-02-01", internal: "untrusted field" }],
-          has_more: partial, next_cursor: partial ? "cursor" : null, meta: { coverage: { state: "complete" } },
-        } };
-        const read = readResult();
-        if (args && typeof args === "object" && "accession" in args) {
-          read.structuredContent.operations.unshift("getFiling");
-          Object.assign(read.structuredContent.data.selection, { blocks: null, pages: "1" });
-        }
-        return read;
+        if (name === "list_filings") return { content: [{ type: "text", text: `| accession | form |\n| --- | --- |\n| ${accession} | NT 10-Q |${partial ? "\n\nCoverage: partial — results may be incomplete." : ""}` }] };
+        return readResult();
       },
       async close() { closeCount++; },
     };
@@ -76,21 +67,19 @@ test("native extension exposes only local research and bounded filing operations
   assert.match((await toolMap.get("load_skill")!.execute("s", { name: "filing-research" })).content[0].text, /filing-research/u);
   await toolMap.get("search_filings")!.execute("a", searchArgs);
   const read = await toolMap.get("read_filing")!.execute("b", readArgs);
-  assert.equal(JSON.parse(read.content[0].text).source, url);
-  assert.doesNotMatch(read.details.label, /https|raw read preview/);
+  assert.equal(JSON.parse(read.content[0].text).evidence[0].url, url);
+  assert.doesNotMatch(read.details.label, /https/);
   const listing = toolMap.get("list_filings")!;
-  const filters = { symbol: "EXAMPLE", form: "10-Q,NT 10-Q", filed_from: "2026-01-01" };
-  assert.deepEqual(JSON.parse((await listing.execute("list", filters)).content[0].text), {
-    status: "found", evidence: [{ accession, form: "NT 10-Q", filed: "2026-02-01" }],
-  });
+  const filters = { company: "EXAMPLE", form: "10-Q,NT 10-Q", from: "2026-01-01" };
+  const listed = JSON.parse((await listing.execute("list", filters)).content[0].text);
+  assert.equal(listed.status, "found");
+  assert.match(listed.evidence.text, /NT 10-Q/u);
   partial = true;
   assert.equal(JSON.parse((await listing.execute("partial", filters)).content[0].text).status, "incomplete");
   await assert.rejects(listing.execute("unscoped", { form: "10-Q" }), { code: "arguments" });
   const readTool = toolMap.get("read_filing")!;
-  assert.equal(JSON.parse((await readTool.execute("by-accession", { accession, pages: "1" })).content[0].text).source, url);
-  await assert.rejects(readTool.execute("wrong-accession", { accession: "0001234567-26-000002", pages: "1" }), { code: "malformed" });
-  await assert.rejects(readTool.execute("wrong-page", { accession, pages: "2" }), { code: "partial" });
-  await assert.rejects(readTool.execute("large-range", { accession, pages: "1-3" }), { code: "arguments" });
+  await assert.rejects(readTool.execute("wrong-accession", { accession: "0001234567-26-000002", section: "1A" }), { code: "malformed" });
+  await assert.rejects(readTool.execute("old-arguments", { accession, pages: "1" }), { code: "arguments" });
   // A refusal reaches the model as one typed failure whose text says what to change, in our words.
   refused = answer("rate_limited");
   Object.assign(Object(refused.structuredContent).error, { operation_id: "listFilings", detail: "upstream detail" });

@@ -1,9 +1,8 @@
 import { readFile } from "node:fs/promises";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import Type from "typebox";
-import { connectFilingData } from "@invinite-examples/research-data/transport";
-import { Failure, filingArgs, filingPayload, isFilingName, listSchema, readSchema, record, safeFailure, searchSchema, type FilingName } from "@invinite-examples/research-data/filing-contract";
-import { ResearchEvidence } from "@invinite-examples/research-data/filing-research";
+import { connectTextFilingData, Failure, textFilingArgs, isFilingName, listSchema, readSchema, safeFailure, searchSchema, type FilingName } from "@invinite-examples/research-data/text-filing-contract";
+import { TextEvidence } from "@invinite-examples/research-data/text-filing-research";
 import { brandHeader } from "./native-brand.ts";
 
 const skill = new URL("../skills/filing-research/SKILL.md", import.meta.url);
@@ -13,15 +12,15 @@ const render = (value: { details?: { label?: string } }) => ({
   invalidate: () => undefined,
 });
 
-export function installFilingTools(pi: ExtensionAPI, connect = connectFilingData) {
+export function installFilingTools(pi: ExtensionAPI, connect = connectTextFilingData) {
   const lifetime = new AbortController();
-  const evidence = new ResearchEvidence();
-  let connection: ReturnType<typeof connectFilingData> | undefined;
+  const evidence = new TextEvidence();
+  let connection: ReturnType<typeof connectTextFilingData> | undefined;
   async function invoke(name: FilingName, args: unknown, signal?: AbortSignal) {
     const request = signal ? AbortSignal.any([lifetime.signal, signal]) : lifetime.signal;
     try {
       request.throwIfAborted();
-      const checked = filingArgs(name, args);
+      const checked = textFilingArgs(name, args);
       if (!connection) {
         const apiKey = process.env.INVINITE_DATA_API_KEY;
         if (!apiKey) throw new Failure("credentials");
@@ -37,10 +36,8 @@ export function installFilingTools(pi: ExtensionAPI, connect = connectFilingData
       request.throwIfAborted();
       const response = await data.call(name, checked, request);
       const outcome = evidence.receive(name, checked, response);
-      // receive has already checked that a read's SEC URL matches its accession and filename.
-      const source = name === "read_filing" ? record(record(filingPayload(name, response, checked).data)?.source)?.url : undefined;
       const label = { found: "Filing evidence returned", empty: "No matches (complete page)", incomplete: "Search coverage or evidence is incomplete" }[outcome.status];
-      return result(JSON.stringify({ status: outcome.status, evidence: outcome.data, source }), label);
+      return result(JSON.stringify({ status: outcome.status, evidence: outcome.data }), label);
     } catch (error) {
       throw safeFailure(error, request);
     }
@@ -63,7 +60,7 @@ export function installFilingTools(pi: ExtensionAPI, connect = connectFilingData
     parameters: listSchema, execute: (_id, params, signal) => invoke("list_filings", params, signal), renderResult: render,
   });
   pi.registerTool({
-    name: "read_filing", label: "Read filing evidence", description: "Read specific blocks or one to two pages of a filing and cite the returned SEC URL. Pass the primary filing accession from the listing with a page selector, or use a document version from a text search.",
+    name: "read_filing", label: "Read filing evidence", description: "Read a passage of a filing and cite its accession, section and SEC URL. Pass the accession with a section: an item (1A, 7), a title, or block ids from a search hit. view=\"headings\" lists headings; read on with cursor.",
     parameters: readSchema, execute: (_id, params, signal) => invoke("read_filing", params, signal), renderResult: render,
   });
   pi.on("session_start", (_event, ctx) => {

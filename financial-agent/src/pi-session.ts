@@ -6,8 +6,9 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { InMemoryCredentialStore } from "@earendil-works/pi-ai";
 import Type from "typebox";
-import { Failure, filingArgs, httpFailure, isFilingName, readSchema, safeFailure, searchSchema, type FilingName, type FilingTransport } from "@invinite-examples/research-data/filing-contract";
-import { ResearchEvidence } from "@invinite-examples/research-data/filing-research";
+import type { FilingTransport } from "@invinite-examples/research-data/filing-contract";
+import { Failure, textFilingArgs, httpFailure, isFilingName, readSchema, safeFailure, searchSchema, type FilingName } from "@invinite-examples/research-data/text-filing-contract";
+import { TextEvidence } from "@invinite-examples/research-data/text-filing-research";
 
 export const MODEL = "claude-opus-5-5";
 const skillName = "filing-research";
@@ -53,7 +54,7 @@ const result = (text: string) => ({ content: [{ type: "text" as const, text }], 
 export async function makeSession(transport: FilingTransport, key: string, shutdown: AbortSignal, fetcher = globalThis.fetch, modelTimeoutMs = 30_000) {
   shutdown.throwIfAborted();
   const resources = await reviewedResources();
-  const evidence = new ResearchEvidence();
+  const evidence = new TextEvidence();
   let turn: Turn | undefined;
   const credentials = new InMemoryCredentialStore();
   await credentials.modify("anthropic", async () => ({ type: "api_key", key }));
@@ -78,7 +79,7 @@ export async function makeSession(transport: FilingTransport, key: string, shutd
     const signal = toolSignal ? AbortSignal.any([active.signal, toolSignal]) : active.signal;
     try {
       signal.throwIfAborted();
-      const args = filingArgs(name, params);
+      const args = textFilingArgs(name, params);
       const response = await transport.call(name, args, signal);
       signal.throwIfAborted();
       const outcome = evidence.receive(name, args, response);
@@ -95,7 +96,7 @@ export async function makeSession(transport: FilingTransport, key: string, shutd
     parameters: searchSchema,
     execute: (id, params, signal) => invoke("search_filings", id, params, signal),
   }), defineTool({
-    name: "read_filing", label: "Read filing evidence", description: "Read a discovered filing version; select relevant block IDs or ranges for a focused read.",
+    name: "read_filing", label: "Read filing evidence", description: "Read a passage of a filing by its accession: section is an item (1A, 7), a title, or the block ids of a search hit (b120-b140). Read on with cursor.",
     parameters: readSchema,
     execute: (id, params, signal) => invoke("read_filing", id, params, signal),
   })];
