@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { readConfig, runAgent } from "./agent.ts";
 import { makeSession, MODEL } from "./pi-session.ts";
 import { TextEvidence } from "@invinite-examples/research-data/text-filing-research";
-import type { FilingTransport } from "@invinite-examples/research-data/filing-contract";
+import type { FilingTransport } from "@invinite-examples/research-data/text-filing-contract";
 import { accession, block, passage, readArgs, readResult, searchArgs, searchResult, url } from "./test-fixtures.ts";
 
 const signal = () => new AbortController().signal;

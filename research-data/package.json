@@ -8,9 +8,7 @@
   "exports": {
     "./transport": "./src/mcp-transport.ts",
     "./budget": "./src/budget.ts",
-    "./filing-contract": "./src/filings/filing-contract.ts",
-    "./filing-research": "./src/filings/filing-research.ts",
-    "./filing-tool-contract": "./src/filings/filing-tool-contract.json",
+    "./record": "./src/record.ts",
     "./text-filing-contract": "./src/text-filings/contract.ts",
     "./text-filing-research": "./src/text-filings/research.ts",
     "./text-filing-tool-contract": "./src/text-filings/tool-contract.json",

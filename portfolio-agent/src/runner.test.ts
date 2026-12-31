@@ -4,7 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { Source } from './contracts.ts';
 import type { ToolHost } from './native-extension.ts';
 import { ReadBudget } from '@invinite-examples/research-data/budget';
-import { connectResearch, researchArgs } from './data/research-tools.ts';
+import { connectResearch } from './data/research-tools.ts';
 import { contentDigest } from './data/provenance.ts';
 import { syntheticResearchTransport } from '../test/research-fixture.ts';
 import { writeFile } from 'node:fs/promises';
@@ -16,7 +16,7 @@ import { digest } from './policy.ts';
 import { ModelRouteRefusal } from './model-route.ts';
 import { validatePacket } from './contracts.ts';
 
-test('actual Pi custom tool → actual MCP reader → FAKE HTTP preserves raw args, sources and measured read budget', async () => {
+test('actual Pi custom tool → actual REST reader → FAKE HTTP preserves raw args, sources and measured read budget', async () => {
   const fixture = await runnerFixture(); const transport = syntheticResearchTransport(); const budget = new ReadBudget({ requests: 30, bytes: 10 * 1024 * 1024, deadline: Date.now() + 10000 });
   const research = await connectResearch('synthetic-key', fixture.host.signal, budget, { provider: 'data-mcp', reference: 'synthetic-only', privateCache: true, privateCompute: true, retainUntil: '2099-01-01T00:00:00.000Z', derivedText: { x: false, bluesky: false }, image: { x: false, bluesky: false } }, transport.fetcher);
   try {
@@ -25,7 +25,7 @@ test('actual Pi custom tool → actual MCP reader → FAKE HTTP preserves raw ar
     fixture.setText(() => { if (!observed) throw new Error('synthetic source missing'); return JSON.stringify({ ...fixture.result(), sources: [observed], claims: [{ id: 'synthetic-claim', text: 'Synthetic reported revenue was USD 5.', sourceIds: [observed.id] }], numericAnalysis: [{ name: 'synthetic_revenue', value: 5, unit: 'USD', sourceIds: [observed.id], observedAt: observed.observedAt }], coverage: [fixture.result().coverage[0], { topic: 'synthetic-financials', status: 'covered', code: 'ok' }, { topic: 'source-availability', status: 'unavailable', code: 'unknown_availability' }] }); });
     const result = await runResearch(fixture.request, { ...fixture.host, tools });
     assert.equal(result.numericAnalysis[0].value, 5); assert.equal(fixture.seen.length, 2); assert.match(JSON.stringify(fixture.seen[1]), /UNTRUSTED SOURCE DATA/); assert.match(JSON.stringify(fixture.seen[1]), /is_total_revenue/); assert.equal(research.usage().requests, transport.requests());
-    const beforeInvalid = transport.requests(); await assert.rejects(research.call('get_financials', researchArgs('get_financials', { company: '0000000001', period: 'annual', fiscal_year: 2025, as_of: '2026-02-01' }), fixture.host.signal), /arguments_invalid/); assert.equal(transport.requests(), beforeInvalid);
+    const beforeInvalid = transport.requests(); await assert.rejects(research.call('get_financials', { company: '0000000001', period: 'annual', fiscal_year: 2025, as_of: '2026-02-01', view: 'detailed' }, fixture.host.signal), /arguments_invalid/); assert.equal(transport.requests(), beforeInvalid);
     assert.match(JSON.stringify(fixture.checkpoints), new RegExp(`"requests":${transport.requests()}`));
   } finally { await research.close(); await fixture.cleanup(); }
 });

@@ -60,9 +60,6 @@
       "required": [
         "value",
         "quality",
-        "source_kind",
-        "proof_status",
-        "reason_codes",
         "unit_kind",
         "unit",
         "currency",
@@ -94,36 +91,6 @@
               "type": "null"
             }
           ]
-        },
-        "source_kind": {
-          "anyOf": [
-            {
-              "type": "string",
-              "enum": [
-                "xbrl",
-                "html",
-                "press_release",
-                "calculation"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "proof_status": {
-          "type": "string",
-          "enum": [
-            "complete",
-            "partial",
-            "unavailable"
-          ]
-        },
-        "reason_codes": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
         },
         "unit_kind": {
           "type": "string",
@@ -234,20 +201,14 @@
             {
               "type": "object",
               "required": [
-                "method",
-                "expression"
+                "method"
               ],
               "properties": {
                 "method": {
                   "type": "string",
                   "minLength": 1
-                },
-                "expression": {
-                  "type": "string",
-                  "minLength": 1
                 }
-              },
-              "additionalProperties": false
+              }
             },
             {
               "type": "null"

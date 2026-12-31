@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { schemaShape } from "../src/mcp-transport.ts";
 
-type Tool = { name: string; inputSchema: unknown; outputSchema: unknown; annotations: unknown };
+type Tool = { name: string; inputSchema: unknown; annotations: unknown };
 
 /** The pinned part of each named tool, without prose and in the order asked for. Every tool must exist once and be read-only. */
 export function pinnedTools(snapshot: unknown, names: readonly string[]): unknown[] {
@@ -12,14 +12,11 @@ export function pinnedTools(snapshot: unknown, names: readonly string[]): unknow
   return names.map(name => {
     const found = tools.filter(tool => tool.name === name);
     if (found.length !== 1) throw new Error(`The snapshot has ${found.length} tools named ${name}`);
-    const { inputSchema, outputSchema, annotations } = found[0];
+    const { inputSchema, annotations } = found[0];
     if (!isDeepStrictEqual(annotations, { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false })) {
       throw new Error(`${name} is not a plain read`);
     }
-    // The answer of server 3.x: a success or a coded refusal. An older snapshot must not become the pin.
-    const branches = (outputSchema as { oneOf?: { properties?: { ok?: { const?: unknown } } }[] } | undefined)?.oneOf;
-    if (!isDeepStrictEqual(branches?.map(branch => branch.properties?.ok?.const), [true, false])) throw new Error(`${name} has no answer with ok true and false`);
-    return schemaShape({ name, inputSchema, outputSchema, annotations });
+    return schemaShape({ name, inputSchema, annotations });
   });
 }
 

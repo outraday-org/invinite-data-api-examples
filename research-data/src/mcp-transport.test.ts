@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import contract from "./filings/filing-tool-contract.json" with { type: "json" };
-import { connectFilingData, pinnedOutputValidator } from "./mcp-transport.ts";
+import contract from "./text-filings/tool-contract.json" with { type: "json" };
+import { connectTextFilingData as connectFilingData } from "./text-filings/contract.ts";
+import { pinnedOutputValidator } from "./mcp-transport.ts";
 import { answer, protocols } from "../test/consumer-fixtures.ts";
 
+/** A recorded answer as `/mcp` sends it: a success is its text alone. */
+const read = () => ({ content: answer("page_last").content });
+
 /** An offline stand-in for the wire. It speaks the newest revision the pinned SDK client knows unless told otherwise. */
-function server({ tools = contract as unknown[], protocol = "2025-11-25", reply = answer("page_last") as unknown } = {}) {
+function server({ tools = contract as unknown[], protocol = "2025-11-25", reply = read() as unknown } = {}) {
   const requests: { method: string; params: { name?: string; arguments?: unknown } }[] = [];
   const fetcher: typeof fetch = async (input, init) => {
     assert.equal(String(input), "https://api.data.invinite.com/mcp");
@@ -15,19 +19,19 @@ function server({ tools = contract as unknown[], protocol = "2025-11-25", reply 
     const { id, method, params } = JSON.parse(String(init.body));
     requests.push({ method, params });
     if (id === undefined) return new Response(null, { status: 202 });
-    const result = method === "initialize" ? { protocolVersion: protocol, capabilities: { tools: {} }, serverInfo: { name: "offline", version: "3.0.0" } }
+    const result = method === "initialize" ? { protocolVersion: protocol, capabilities: { tools: {} }, serverInfo: { name: "offline", version: "4.0.0" } }
       : method === "tools/list" ? { tools } : reply;
     return Response.json({ jsonrpc: "2.0", id, result });
   };
   return { fetcher, calls: () => requests.filter(request => request.method === "tools/call"), requests };
 }
 const signal = () => new AbortController().signal;
-const args = { symbol: "MSFT", form: "10-K" };
+const args = { company: "MSFT", form: "10-K" };
 
 test("the client asks for 2025-11-25 and reads the answers both protocol revisions share", async () => {
   assert.deepEqual(protocols, ["2026-07-28", "2025-11-25"]);
   // 2026-07-28 adds `resultType`; the rest of the answer is the same.
-  for (const reply of [answer("page_last"), { ...answer("page_last"), resultType: "complete" }]) {
+  for (const reply of [read(), { ...read(), resultType: "complete" }]) {
     const { fetcher, requests, calls } = server({ reply });
     const data = await connectFilingData("offline", signal(), fetcher);
     try {
@@ -48,7 +52,6 @@ test("a stale or changed tool contract stops before any call", async () => {
   const drift = (change: (tool: typeof contract[number]) => void) => { const tools = structuredClone(contract); change(tools[0]); return tools; };
   for (const tools of [
     drift(tool => { Object.assign(tool.inputSchema.properties, { max_chars: { type: "integer", minimum: 500, maximum: 200000 } }); }),
-    drift(tool => { Object.assign(tool, { outputSchema: { type: "object", properties: { operations: {}, data: {}, next: {} }, required: ["operations", "data", "next"] } }); }),
     drift(tool => { tool.annotations.readOnlyHint = false; }),
     contract.slice(1),
   ]) {
@@ -60,24 +63,6 @@ test("a stale or changed tool contract stops before any call", async () => {
   await (await connectFilingData("offline", signal(), server({ tools: described }).fetcher)).close();
   const argument = drift(tool => { Object.assign(tool.inputSchema.properties, { description: { type: "string" } }); });
   await assert.rejects(connectFilingData("offline", signal(), server({ tools: argument }).fetcher), { code: "schema" });
-});
-
-test("dual-pin rollout accepts reviewed read_filing pins (with view and facts filters) and rejects unreviewed properties", async () => {
-  const withFactsFilters = structuredClone(contract);
-  Object.assign(withFactsFilters[0].inputSchema.properties, {
-    view: { type: "string", enum: ["text", "headings"] },
-    axis: { type: "string" },
-    member: { type: "string" },
-    period_end_gte: { type: "string" },
-    period_end_lte: { type: "string" },
-    dimensions: { type: "string", enum: ["none", "any"] },
-    is_custom: { type: "boolean" },
-  });
-  await (await connectFilingData("offline", signal(), server({ tools: withFactsFilters }).fetcher)).close();
-
-  const partialUnreviewed = structuredClone(withFactsFilters);
-  Object.assign(partialUnreviewed[0].inputSchema.properties, { unreviewed_flag: { type: "boolean" } });
-  await assert.rejects(connectFilingData("offline", signal(), server({ tools: partialUnreviewed }).fetcher), { code: "schema" });
 });
 
 test("a listed tool outside the three reads is never called", async () => {
@@ -107,10 +92,15 @@ test("a refusal arrives typed through the real client, with and without structur
   }
 });
 
-test("the output validator accepts both branches of the pinned answer and nothing between them", () => {
-  const check = pinnedOutputValidator(contract.map(tool => tool.outputSchema)).getValidator(contract[2].outputSchema);
-  assert.equal(check(answer("page_first").structuredContent).valid, true);
-  assert.equal(check(answer("rate_limited").structuredContent).valid, true);
-  assert.equal(check({ ...Object(answer("page_first").structuredContent), ok: false }).valid, false);
-  assert.equal(check({ ...Object(answer("page_first").structuredContent), extra: 1 }).valid, false);
+test("only a pinned output schema is interpreted; drift, references and unknown schemas are refused", () => {
+  const pinned = { type: "object", properties: { ok: { const: true } }, required: ["ok"], additionalProperties: false };
+  const provider = pinnedOutputValidator([pinned]);
+  const check = provider.getValidator(pinned);
+  assert.equal(check({ ok: true }).valid, true);
+  assert.deepEqual(check({ ok: false }), { valid: false, data: undefined, errorMessage: "schema_output_invalid" });
+  assert.equal(provider.getValidator({ ...pinned, required: [] })({ ok: true }).errorMessage, "schema_unsupported");
+  for (const schema of [{ $ref: "https://synthetic.invalid/schema" }, { $ref: "file:///synthetic/secret" }, { $ref: "#/$defs/arbitrary" }, { type: "object", properties: { x: { $dynamicRef: "https://synthetic.invalid/dynamic" } } }, { type: "object", arbitrary: "synthetic-unknown-schema" }]) {
+    assert.deepEqual(provider.getValidator(schema)({}), { valid: false, data: undefined, errorMessage: "schema_unsupported" });
+    if (Reflect.has(schema, "$ref") || Reflect.has(schema, "properties")) assert.throws(() => pinnedOutputValidator([schema]), { code: "schema" });
+  }
 });

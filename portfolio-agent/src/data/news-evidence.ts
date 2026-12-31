@@ -1,6 +1,6 @@
 import { instant } from '../policy.ts';
 import { budgetFetch, DataRefusal, ReadBudget } from '@invinite-examples/research-data/budget';
-import { record } from '@invinite-examples/research-data/filing-contract';
+import { record } from '@invinite-examples/research-data/record';
 import { assertCurrent, contentDigest, requireRights, safeSourceUrl, validateVintage, type Rights, type Vintage } from './provenance.ts';
 const uuid = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iu.test(value);
 const bounded = (value: unknown, limit: number): value is string => typeof value === 'string' && value.length > 0 && value.length <= limit && !/[\u0000-\u0008\u000b-\u001f\u007f]/u.test(value);

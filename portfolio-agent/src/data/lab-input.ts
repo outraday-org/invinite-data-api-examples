@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DataRefusal, type ReadLimits } from '@invinite-examples/research-data/budget';
 import { contentDigest, requireRights, type Rights } from './provenance.ts';
-import { record } from '@invinite-examples/research-data/filing-contract';
+import { record } from '@invinite-examples/research-data/record';
 export type LabPin = { revision: string; files: Record<string, string>; digest: string };
 /** Trusted release configuration, never model input. Pins the entire local JS/TS import closure. */
 export async function verifyLabPin(root: string, pin: LabPin) {

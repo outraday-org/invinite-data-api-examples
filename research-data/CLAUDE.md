@@ -1,19 +1,12 @@
 ## Consumer validation is not the transport's authority
 
 Both examples import this package's exports directly. Do not restore example-to-example
-imports, old-path re-exports or a second MCP implementation. `connectFilingData` must
-remain typed and runtime-restricted to `FilingName`; portfolio capabilities enter only
-through its separate explicit `TransportPolicy`. Keep the complete `ResearchEvidence`
-accession/version/SEC/block/table/citation checks, not transport-only shape checks.
+imports, old-path re-exports or a second MCP implementation or filing reader.
 
-Read every tool result through `toolEnvelope`. Classify by `code` and `action`; an unknown
-code or action stops. A refusal may come as JSON text only, a success never. `state: partial`
-is never evidence, and a refused second step of a read is the refusal of that read. The
-output schemas of the tools differ (only `read_filing` has `links`): pin each tool on its own.
-A passage states `section_path` where it changes: carry it within the page, never across
-pages. `block_defaults` may name only the members the reader does not use. `cut_members` marks a member
-that paging shortened: refuse it, never read it as empty.
-Contract and fixture JSON come from `scripts/generate-filing-contract.ts`; do not edit them.
+A refusal is read through `toolRefusal` (`src/text-filings/envelope.ts`). Classify by `code` and `action`; an unknown
+code or action stops. A refusal may come as JSON text only; a success is text alone, never a typed answer. A program
+that needs exact fields reads the REST API (the portfolio agent's `get_financials` does).
+Contract and fixture JSON come from `scripts/generate-text-filing-contract.ts`; do not edit them.
 
 MCP Client MUST receive `pinnedOutputValidator(policy.outputSchemas)` through its
 supported `jsonSchemaValidator` option. SDK default AJV compiles remote output schemas
@@ -38,8 +31,7 @@ resolution, not immutable production delivery or provider entitlement.
 
 ## Text answers (Data MCP 4.x)
 
-`src/text-filings/` is the 4.x reading for the financial-agent; it reuses `connectMcp` (no second wire) and
-`toolEnvelope` for refusals. Leave `src/filings/` and `src/mcp-transport.ts` as they are while the portfolio agent and
-invinite-marketing's vendored pins use them. A text answer is read by its stated lines (heading with the accession,
-"(no rows)", "Partial search" / "Coverage: partial", "Not held yet", "Read on without a gap", the SEC index link); a
-server that changes these words needs this reader changed, and its tests say which.
+`src/text-filings/` is the one filing reader, for both agents; it uses `connectMcp` (no second wire) and `toolRefusal`
+for refusals. A text answer is read by its stated lines (heading with the accession, "(no rows)", "Partial search" /
+"Coverage: partial", "Not held yet", "Read on without a gap", the SEC index link); a server that changes these words
+needs this reader changed, and its tests say which. invinite-marketing vendors and hash-pins files of this package.

@@ -1,15 +1,15 @@
 // The filing tools of Data MCP 4.x: seven-tool server, text answers, one `cursor` to read on. A success is its text
 // block alone; only a refusal has the typed form `{ok: false, error}`. A program that needs exact fields reads the REST
-// API. The 3.x reading (structured answers) stays in `../filings/` for the portfolio agent.
+// API.
 import { isDeepStrictEqual } from "node:util";
 import Type from "typebox";
 import Value from "typebox/value";
 import contract from "./tool-contract.json" with { type: "json" };
-import { Failure, type Refusal, toolEnvelope, type FilingName, record, type Dict } from "../filings/filing-contract.ts";
-import { connectMcp, schemaShape, type TransportPolicy, verifyCatalog } from "../mcp-transport.ts";
+import { Failure, type Refusal, toolRefusal, type FilingName, record, type Dict } from "./envelope.ts";
+import { type CatalogTool, connectMcp, schemaShape, type TransportPolicy } from "../mcp-transport.ts";
 
-export { Failure, type Dict, type FilingName, record };
-export { filingNames, isFilingName, httpFailure, safeFailure } from "../filings/filing-contract.ts";
+export { Failure, record, toolRefusal, type Dict, type FilingName };
+export { filingNames, isFilingName, httpFailure, safeFailure, type FilingTransport, type Refusal } from "./envelope.ts";
 
 const only = { additionalProperties: false };
 const date = Type.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}$" });
@@ -57,7 +57,7 @@ export function textFilingArgs(name: string, value: unknown): Dict {
 }
 
 /** The server's tools must take exactly the pinned arguments; descriptions may change. */
-export function verifyTextCatalog(catalog: Parameters<typeof verifyCatalog>[0]): void {
+export function verifyTextCatalog(catalog: readonly CatalogTool[]): void {
   for (const expected of contract) {
     const tools = catalog.filter(tool => tool.name === expected.name);
     if (tools.length !== 1 || tools[0].execution?.taskSupport === "required") throw new Failure("schema");
@@ -92,8 +92,7 @@ export function textFilingPayload(name: FilingName, result: unknown): string {
   const envelope = record(result);
   if (!envelope) throw new Failure("malformed");
   if (envelope.isError === true) {
-    const { refusal } = toolEnvelope(result);
-    if (!refusal) throw new Failure("malformed");
+    const refusal = toolRefusal(result);
     throw new Failure(failureOf.get(refusal.code) ?? "refused", refusal, fixFor(name, refusal));
   }
   const first = Array.isArray(envelope.content) ? record(envelope.content[0]) : undefined;

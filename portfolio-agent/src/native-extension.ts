@@ -4,7 +4,7 @@ import { lstat, readFile } from 'node:fs/promises';
 import { defineTool, createExtensionRuntime, type ResourceLoader, type ToolDefinition } from '@earendil-works/pi-coding-agent';
 import Type from 'typebox';
 import { DataRefusal, type ReadBudget } from '@invinite-examples/research-data/budget';
-import { Failure, listSchema, readSchema, searchSchema } from '@invinite-examples/research-data/filing-contract';
+import { Failure, listSchema, readSchema, searchSchema } from '@invinite-examples/research-data/text-filing-contract';
 import { contentDigest } from './data/provenance.ts';
 import { RESEARCH_TOOLS, researchArgs, type ResearchTool } from './data/research-tools.ts';
 import { PROCESS_LIMITS, RunnerRefusal } from './tools/process-supervisor.ts';
@@ -97,7 +97,7 @@ export function domainTools(host: ToolHost, signal: AbortSignal) {
       if (error instanceof DataRefusal && error.code === 'dataset_size') { fatal = new RunnerRefusal('tool_result_budget'); throw fatal; }
       if (error instanceof DataRefusal && error.code === 'arguments_invalid') throw new RunnerRefusal('data_arguments_invalid');
       if (error instanceof DataRefusal && error.code === 'response_size') throw new RunnerRefusal('data_response_size');
-      // The filing validators' own names for what the model can correct: fewer blocks, or other arguments.
+      // The filing reader's own names for what the model can correct: a smaller read, or other arguments.
       const correctable = error instanceof Failure ? new Map<string, string>([['size', 'data_response_size'], ['partial', 'data_incomplete'], ['arguments', 'data_arguments_invalid']]).get(error.code) : undefined;
       if (correctable) throw new RunnerRefusal(correctable);
       if (error instanceof DataRefusal && ['quota', 'rate_limit', 'authentication', 'entitlement'].includes(error.code)) { fatal = new RunnerRefusal(`data_${error.code}`); throw fatal; }

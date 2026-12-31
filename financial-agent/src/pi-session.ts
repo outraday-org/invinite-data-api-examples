@@ -6,7 +6,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { InMemoryCredentialStore } from "@earendil-works/pi-ai";
 import Type from "typebox";
-import type { FilingTransport } from "@invinite-examples/research-data/filing-contract";
+import type { FilingTransport } from "@invinite-examples/research-data/text-filing-contract";
 import { Failure, textFilingArgs, httpFailure, isFilingName, readSchema, safeFailure, searchSchema, type FilingName } from "@invinite-examples/research-data/text-filing-contract";
 import { TextEvidence } from "@invinite-examples/research-data/text-filing-research";
 
