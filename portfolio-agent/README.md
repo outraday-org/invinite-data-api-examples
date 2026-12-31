@@ -1,5 +1,9 @@
 # Portfolio research worker
 
+> **MCP server 4.0.0 (live since 2026-12-31).** `get_financials` is not in 4.0.0 and returns with **4.1.0**: the research tools
+> of this worker do not run until then. The filing tools get other arguments and answers in 4.0.0 (see the Financial
+> Research Agent's README).
+
 ## Canonical research memory (offline implementation)
 
 The `/memory/store`, `/memory/commit`, `/memory/company-context`, `/memory/watch-candidates` and `/memory/records` package exports own a separate research database, not the marketing journal. `ResearchStore` requires the actual process UID to match the operator-provisioned research UID and differ from the marketing UID; its existing directory must be 0700, owned by that UID, outside Git, without symlink resolution. Existing database files must be owner-only 0600 with one hard link. Node/SQLite versions, WAL and FULL durability are checked. No service, socket or OS identities are provisioned here: distinct runtime users, inaccessible mounts, trusted policy/key provisioning and narrow authenticated IPC remain deployment requirements, not claims proved by fixtures. Never pass the store object or path to marketing or a model. The in-process `marketingResearchReader` closure exports only bounded context; it is not a substitute for production process isolation.

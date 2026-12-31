@@ -1,5 +1,10 @@
 # Financial Research Agent
 
+> **MCP server 4.0.0 (live since 2026-12-31) changes the three filing tools this agent uses**: `list_filings` and
+> `search_filings` take `company`, `from` and `to` instead of `symbol`, `filed_from` and `filed_to`, `read_filing` reads by
+> `section` and `cursor` (no `blocks`, `pages` or `version_id`), and the answer format changes. This agent does not run
+> against the live server until it is adapted to the 4.x answers (it refuses a server whose tools differ).
+
 Ask a free-form question about a public company’s SEC filing in a Pi conversation. The agent can search filings and read relevant passages or tables through Invinite Data MCP. It reports actual tool outcomes and links back to a retrieved source when there is usable evidence.
 
 ## Run it

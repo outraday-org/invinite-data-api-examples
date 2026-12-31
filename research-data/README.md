@@ -1,5 +1,9 @@
 # Shared research data
 
+> **MCP server 4.0.0 (live since 2026-12-31).** The filing tools get other arguments and answers (see the Financial Research
+> Agent's README) and the pinned contract `filing-tool-contract.json` still describes server 3.x; it is regenerated when
+> this package is adapted to the 4.x answers. `get_financials` is not in 4.0.0 and returns with **4.1.0**.
+
 Examples-owned transport/validation package used directly by **financial-agent** and **portfolio-agent**. Neither example imports the other's internal modules. There are no old-path re-exports or contract-file aliases.
 
 - `/transport`: one pinned-origin Streamable HTTP MCP wire implementation. The address is `https://api.data.invinite.com/mcp` with the header `x-invinite-readonly: true`: these clients only read, and the server enforces that too. It needs Data MCP server 3.x. `connectFilingData` composes the filing-only validation policy; `connectMcp` requires an explicit consumer policy. Discovery is bounded to four pages and checks input/output contracts. No ambient server, arbitrary URL, coding tool or shell is exposed.
