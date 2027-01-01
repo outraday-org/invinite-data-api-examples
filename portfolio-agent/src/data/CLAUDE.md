@@ -18,7 +18,7 @@ the filing roster. Search/list results and outlines are discovery, never numeric
 The filing tools are `research-data`'s 4.x text reader (`text-filings/`); never a second one.
 `get_financials` reads REST (`GET /v1/financials/standardized/detailed`), not MCP, on the same job budget.
 A value is judged on `quality` alone (`null` = unproven, valid) plus its identity; `source_kind`,
-`proof_status` and `reason_codes` leave the API and are never required or passed on. Missing fiscal
+`proof_status`, `reason_codes` and a value's `scale` left the API with 22.0.0 and are never required or passed on. Missing fiscal
 periods/units remain unknown. An as-of read uses today's rules and split basis: it is
 not a reconstructed historical dataset vintage. Coded refusals (tool error or problem body) become
 `DataRefusal` codes in ONE table (`REFUSALS`); no refusal leads to another source. `financial-row-schema.json`

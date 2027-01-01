@@ -77,7 +77,7 @@ Real research/recording still requires the existing trusted isolation/release ga
 
 `scripts/generate-financial-contract.ts` writes one file from the published Data API contract, without a request; a second run writes the same bytes and `--check` only compares:
 
-- `src/data/financial-row-schema.json` (SHA-256 `c1c9734c6cf3f077ce2d63abca845f1d263a4b02972b2bd1e2a264c679f31dc2`): one detailed period as `get_financials` checks and passes it on (the method in place of the proof), from `StandardizedDetailedPeriod` of `openapi.json` (`info.version: 2026-12-21`, SHA-256 `f41f07c481b6301124f945da3514c599676f9dd080c71abc0c62fa42dbc80dd5`).
+- `src/data/financial-row-schema.json` (SHA-256 `c058df14c29db1d7cec85797222fe7494c337b9410b5a52a23efb161727d4552`): one detailed period as `get_financials` checks and passes it on (the method in place of the proof), from `StandardizedDetailedPeriod` of `openapi.json` (`info.version: 2026-12-31`, SHA-256 `72a94696398c42176cb915e8f59c34a9eada1c0067b9c9199c88871cd2bcfe0e`).
 
 ```sh
 ../scripts/generate-contracts.sh --api <data-api checkout> --commit <sha> [--check]

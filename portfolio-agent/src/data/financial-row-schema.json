@@ -63,7 +63,6 @@
         "unit_kind",
         "unit",
         "currency",
-        "scale",
         "source_cell",
         "fact_id",
         "formula",
@@ -117,16 +116,6 @@
           "anyOf": [
             {
               "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "scale": {
-          "anyOf": [
-            {
-              "type": "integer"
             },
             {
               "type": "null"

@@ -42,8 +42,9 @@ multi-year archive coverage.
    100 credits under the documented contract. Show coverage and capped results
    from the response without treating partial or unindexed data as no match.
 2. **Open the evidence.** Render each hit with highlighted text, form, date,
-   document version and its source URL. Follow the cited version and block into
-   the [document read](https://data.invinite.com/docs/get--_v1_document-versions_%7Bversion_id%7D).
+   filing and file name and its source URL. Follow the cited document
+   (accession and file name) and block into the
+   [document read](https://data.invinite.com/docs/get--_v1_filings_%7Baccession%7D_documents_%7Bname%7D).
    Use neighboring blocks or the document outline to locate a complete table
    when a hit lands on its heading. Fetch the cited block explicitly once
    identified. Preserve column headers, units, row labels and footnotes

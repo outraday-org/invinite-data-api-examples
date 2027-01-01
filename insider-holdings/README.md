@@ -27,9 +27,9 @@ a priced purchase or sale and a non-sale disposal such as a tax withholding.
   them as a live portfolio. Keep share classes, derivatives and direct or
   indirect positions distinct.
 - Open the [position observations](https://data.invinite.com/docs/get--_v1_insider-positions_%7Bid%7D_observations)
-  using the snapshot from the positions list. If the snapshot expires, reload
-  the list before continuing. Show uncertainty when a later movement has
-  no confirmed closing balance.
+  of a position in the list and page on with `next_cursor`. If a cursor is
+  refused, reload the list before continuing. Show uncertainty when a later
+  movement has no confirmed closing balance.
 
 ## What to build
 
