@@ -56,13 +56,30 @@ export function textFilingArgs(name: string, value: unknown): Dict {
   throw new Failure("arguments");
 }
 
-/** The server's tools must take exactly the pinned arguments; descriptions may change. */
+/**
+ * The pinned shape still holds in the served one. The server may add an optional argument or a further enum value (it does
+ * with minor versions); what is pinned stays as it is, and nothing new becomes required.
+ */
+function stillHolds(pinned: unknown, served: unknown, key = ""): boolean {
+  if (Array.isArray(pinned)) {
+    if (!Array.isArray(served)) return false;
+    if (key === "enum") return pinned.every(value => served.includes(value));
+    if (key === "required") return pinned.length === served.length && pinned.every(value => served.includes(value));
+    return isDeepStrictEqual(pinned, served);
+  }
+  const mine = record(pinned), theirs = record(served);
+  if (!mine || !theirs) return isDeepStrictEqual(pinned, served);
+  const added = Object.keys(theirs).filter(name => !(name in mine));
+  return (key === "properties" || added.length === 0) && Object.keys(mine).every(name => stillHolds(mine[name], theirs[name], name));
+}
+
+/** The server's tools must still take the pinned arguments; descriptions may change, optional additions too. */
 export function verifyTextCatalog(catalog: readonly CatalogTool[]): void {
   for (const expected of contract) {
     const tools = catalog.filter(tool => tool.name === expected.name);
     if (tools.length !== 1 || tools[0].execution?.taskSupport === "required") throw new Failure("schema");
     const { name, inputSchema, annotations } = tools[0];
-    if (!isDeepStrictEqual(schemaShape({ name, inputSchema, annotations }), expected)) throw new Failure("schema");
+    if (!stillHolds(expected, schemaShape({ name, inputSchema, annotations }))) throw new Failure("schema");
   }
 }
 

@@ -200,7 +200,7 @@ test('coded refusals of the filing tools become the same named codes, from struc
 });
 
 test('a changed filing catalog stops before any call; other listed tools never gain authority', async () => {
-  const drifted = structuredClone(contract); Object.assign(drifted[0].inputSchema.properties, { max_chars: { type: 'integer' } });
+  const drifted = structuredClone(contract); Object.assign(drifted[0].inputSchema.properties, { q: { type: 'array' } });
   const stale = syntheticResearchTransport({ catalog: () => drifted });
   await assert.rejects(open(stale.fetcher), { code: 'schema' }); assert.equal(stale.calls.length, 0);
   const transport = syntheticResearchTransport({ catalog: () => [...contract, { name: 'call_api', inputSchema: { type: 'object' } }, { name: 'get_financials', inputSchema: { type: 'object' } }] });

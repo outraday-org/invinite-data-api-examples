@@ -51,7 +51,9 @@ test("a server that speaks only 2026-07-28 is refused before discovery", async (
 test("a stale or changed tool contract stops before any call", async () => {
   const drift = (change: (tool: typeof contract[number]) => void) => { const tools = structuredClone(contract); change(tools[0]); return tools; };
   for (const tools of [
-    drift(tool => { Object.assign(tool.inputSchema.properties, { max_chars: { type: "integer", minimum: 500, maximum: 200000 } }); }),
+    drift(tool => { Object.assign(tool.inputSchema, { required: ["q", "max_chars"] }); Object.assign(tool.inputSchema.properties, { max_chars: { type: "integer" } }); }),
+    drift(tool => { Object.assign(tool.inputSchema.properties, { q: { type: "array" } }); }),
+    drift(tool => { Reflect.deleteProperty(tool.inputSchema.properties, "company"); }),
     drift(tool => { tool.annotations.readOnlyHint = false; }),
     contract.slice(1),
   ]) {
@@ -59,10 +61,15 @@ test("a stale or changed tool contract stops before any call", async () => {
     await assert.rejects(connectFilingData("offline", signal(), fetcher), { code: "schema" });
     assert.equal(calls().length, 0);
   }
-  const described = drift(tool => { Object.assign(tool, { description: "new words" }); Object.assign(tool.inputSchema, { description: "new words" }); });
-  await (await connectFilingData("offline", signal(), server({ tools: described }).fetcher)).close();
-  const argument = drift(tool => { Object.assign(tool.inputSchema.properties, { description: { type: "string" } }); });
-  await assert.rejects(connectFilingData("offline", signal(), server({ tools: argument }).fetcher), { code: "schema" });
+});
+
+test("new words, an optional argument and a further view of a minor server version are no drift", async () => {
+  const tools = structuredClone(contract);
+  Object.assign(tools[0], { description: "new words" });
+  Object.assign(tools[0].inputSchema.properties, { max_chars: { type: "integer" } });
+  const view = (tools.find(tool => tool.name === "read_filing")!.inputSchema.properties as unknown as { view: { enum: string[] } }).view;
+  view.enum.push("another");
+  await (await connectFilingData("offline", signal(), server({ tools }).fetcher)).close();
 });
 
 test("a listed tool outside the three reads is never called", async () => {
